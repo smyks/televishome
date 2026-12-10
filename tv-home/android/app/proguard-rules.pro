@@ -1,14 +1,14 @@
 # The page calls these through window.TVOS.
--keepclassmembers class app.couchtv.launcher.MainActivity$Native {
+-keepclassmembers class com.smyk.televishome.MainActivity$Native {
     @android.webkit.JavascriptInterface <methods>;
 }
 
 # Smart home: the page calls these through window.TVHA (HomeAssistant.kt).
--keepclassmembers class app.couchtv.launcher.HomeAssistant$Page {
+-keepclassmembers class com.smyk.televishome.HomeAssistant$Page {
     @android.webkit.JavascriptInterface <methods>;
 }
 
 # Updates: the page calls these through window.TVUP (Updater.kt).
--keepclassmembers class app.couchtv.launcher.Updater$Page {
+-keepclassmembers class com.smyk.televishome.Updater$Page {
     @android.webkit.JavascriptInterface <methods>;
 }

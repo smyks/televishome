@@ -20,9 +20,6 @@
 //   amount=1..5         home.glass_amount, how clear the glass is (1 frosted, 3 the default, 5 very clear)
 //   clockstyle=liquid   home.clock_style: the Night clock as liquid glass
 //   unit=f              home.wx_unit: temperatures in Fahrenheit
-//   wxfx=1              home.ambient_weather: rain, snow and fog over the scenes (off unless set)
-//   sungrade=1          home.ambient_sun_grade: the sun's colour over the scenes (off unless set)
-//                       (also ?test_wx=<WMO code, 63 rain, 73 snow, 45 fog, 95 storm> and ?test_alt=<sun height, degrees>)
 //   idle=<seconds|off>   home.idle_photo_seconds: hide the rows after 5, 10, 15, 30 or 60 seconds
 //   smartidle=1          home.smart_idle.enabled: enable Smart Idle (smartidle_sec=5 sets test timeout in seconds)
 //   inputs=4            the Input button lists four HDMI ports (one eARC), as the launcher reads them
@@ -62,16 +59,17 @@
     });
   }
   if (arg("quick") !== null) cfg.tvs[0].quick = arg("quick").split(",").filter(Boolean);
-  if (arg("inputs")) {
+  if (arg("inputs") !== "0") {
+    var inCount = arg("inputs") ? parseInt(arg("inputs"), 10) : 3;
     window.MOCK_INPUTS = [
-      { id: "mock/hdmi1", label: "HDMI 1", type: "hdmi", devices: ["PlayStation 5"] },
-      { id: "mock/hdmi2", label: "HDMI 2", type: "hdmi", devices: [] },
-      { id: "mock/hdmi3", label: "HDMI 3 (eARC)", type: "hdmi", devices: ["Soundbar"] },
-      { id: "mock/hdmi4", label: "HDMI 4", type: "hdmi", devices: ["Apple TV"] }
-    ].slice(0, Math.max(1, Math.min(4, parseInt(arg("inputs"), 10) || 4)));
+      { id: "mock/hdmi1", label: "HDMI 1", type: "hdmi", state: "connected", connected: true, devices: ["PlayStation 5"] },
+      { id: "mock/hdmi2", label: "HDMI 2", type: "hdmi", state: "disconnected", connected: false, devices: [] },
+      { id: "mock/hdmi3", label: "HDMI 3 (eARC)", type: "hdmi", state: "connected", connected: true, devices: ["Soundbar"] },
+      { id: "mock/hdmi4", label: "HDMI 4", type: "hdmi", state: "connected", connected: true, devices: ["Apple TV"] }
+    ].slice(0, Math.max(1, Math.min(4, inCount || 3)));
   }
   if (arg("picture")) cfg.tvs[0].picture_modes = ["Calibrated", "Dynamic"];
-  if (arg("look")) cfg.home.look = arg("look");
+  if (arg("look")) cfg.home.look = "bento";
   if (arg("idle")) cfg.home.idle_photo_seconds = arg("idle") === "off" ? 0 : Number(arg("idle"));
   if (arg("smartidle")) {
     cfg.home.smart_idle = { enabled: arg("smartidle") !== "off", home_idle_minutes: 15, home_action: "ambient_clock", paused_idle_minutes: 30, quiet_hours: { enabled: false, start: "23:00", end: "06:00", idle_minutes: 15 } };
@@ -93,8 +91,6 @@
   if (arg("gfocus")) cfg.home.glass_focus = arg("gfocus");   // glass: the focused app stays glass (#32)
   if (arg("amount")) cfg.home.glass_amount = parseInt(arg("amount"), 10);
   if (arg("clockstyle")) cfg.home.clock_style = arg("clockstyle");
-  if (arg("wxfx")) cfg.home.ambient_weather = arg("wxfx") !== "off";
-  if (arg("sungrade")) cfg.home.ambient_sun_grade = arg("sungrade") !== "off";
   if (arg("unit")) cfg.home.wx_unit = arg("unit");   // home.wx_unit: c or f (#56)
   if (arg("video")) cfg.home.video_url = arg("video");
   // ---------- kids mode, for ?kids= (bridge/kids.py makes the same shape; the PIN here is 1234) ----------
@@ -178,9 +174,9 @@
     "com.netflix.ninja", "com.sbs.ondemand.tv", "com.spotify.tv.android", "com.swm.live", "com.wbd.stream",
     "tv.twitch.android.app"];
   window.MOCK_ICON = function (pkg) {
-    return LOGOS.indexOf(pkg) >= 0 ? "../../remote/src/app-logos/" + pkg + ".png" : null;
+    return LOGOS.indexOf(pkg) >= 0 ? "../../remote/src/app-logos/" + pkg + ".png?v=" + (pkg === "com.google.android.youtube.tv" ? "og2" : "1") : null;
   };
-  window.MOCK_APPS = apps.map(function (a) { return { kind: "app", name: a[1], package: a[0], colour: a[2] }; });
+  window.MOCK_APPS = apps.map(function (a) { return { kind: "app", name: a[1], package: a[0], colour: a[2], hasBanner: LOGOS.indexOf(a[0]) >= 0 }; });
 
   // ---------- a pretend Home Assistant (smart home, smarthome.js) ----------
   // Stands in for the launcher's window.TVHA. Made up rooms and scenes, nothing real is switched.
@@ -232,15 +228,15 @@
 
   var sleepEnds = /[?&]sleep\b/.test(q) ? new Date(Date.now() + 42 * 60000).toISOString() : null;
   var picture = "calibrated";
-  // pretend songs for ?music= (made up, with the scenes as covers)
-  var SONGS = [["Golden Hour Drive", "The Weekend Shifts", "scene-golden"], ["Low Tide", "Saltwater Radio", "scene-water"],
-               ["Fog Lights", "Northern Rivers Club", "scene-fog"]];
+  // pretend songs for ?music=
+  var SONGS = [["Golden Hour Drive", "The Weekend Shifts"], ["Low Tide", "Saltwater Radio"],
+               ["Fog Lights", "Northern Rivers Club"]];
   var songAt = 0, songPlaying = arg("music") !== "paused";
   function mockSong() {
     var x = SONGS[songAt];
     return { title: x[0], artist: x[1], album: null, state: songPlaying ? "playing" : "paused",
              app: { id: "spotify", name: "Spotify", package: "com.spotify.tv.android" },
-             art: arg("music") === "noart" ? null : "backgrounds/" + x[2] + ".jpg",
+             art: null,
              position: 45, duration: 210 };
   }
   window.MOCK_API = function (method, path, body) {

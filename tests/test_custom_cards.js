@@ -76,7 +76,7 @@ assert(/textContent = text/.test(body), "card text goes in with textContent");
 assert(/if \(HOME\.custom_cards && window\.CustomCards\) \{/.test(appJs), "no fetching unless set");
 // cards.js loads before app.js
 const html = fs.readFileSync(path.join(web, "index.html"), "utf8");
-assert(html.indexOf('src="cards.js"') > 0 && html.indexOf('src="cards.js"') < html.indexOf('src="app.js"'), "cards.js before app.js");
+assert(html.indexOf('src="cards.js"') > 0 && html.indexOf('src="cards.js"') < html.indexOf('src="app.js'), "cards.js before app.js");
 // the heading for a row of only custom cards is in English (other languages fall back to it)
 assert(/S\.en = \{[\s\S]*?custom_cards: "Your cards"/.test(fs.readFileSync(path.join(web, "i18n.js"), "utf8")), "S.en.custom_cards");
 

@@ -8,10 +8,10 @@ const appJs = fs.readFileSync(path.join(web, 'app.js'), 'utf8');
 const i18n = fs.readFileSync(path.join(web, 'i18n.js'), 'utf8');
 
 // 1. Setting declaration and config reading
-assert(/START_FOCUS = "people"/.test(appJs), 'default START_FOCUS is people, as before the setting existed');
+assert(/START_FOCUS = "apps"/.test(appJs), 'default START_FOCUS is apps');
 assert(
-  /START_FOCUS = \["people", "apps", "keep_watching"\]\.indexOf\(ST\.start_focus \|\| HOME\.start_focus\) >= 0 \? \(ST\.start_focus \|\| HOME\.start_focus\) : "people"/.test(appJs),
-  'readConfig respects ST.start_focus, HOME.start_focus, or defaults to people'
+  /START_FOCUS = \["people", "apps", "keep_watching"\]\.indexOf\(ST\.start_focus \|\| HOME\.start_focus\) >= 0 \? \(ST\.start_focus \|\| HOME\.start_focus\) : "apps"/.test(appJs),
+  'readConfig respects ST.start_focus, HOME.start_focus, or defaults to apps'
 );
 
 // 2. Home settings cycle row

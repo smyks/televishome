@@ -12,8 +12,13 @@ if (-not $env:JAVA_HOME) {
     if (Test-Path "$jdk\bin\javac.exe") {
         $env:JAVA_HOME = $jdk
     } else {
-        Write-Error "JAVA_HOME is not set and build\jdk not found. Run scripts\setup_build_tools.py first."
-        exit 1
+        $sub = Get-ChildItem -Path $jdk -Directory -Filter "jdk*" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($sub -and (Test-Path "$($sub.FullName)\bin\javac.exe")) {
+            $env:JAVA_HOME = $sub.FullName
+        } else {
+            Write-Error "JAVA_HOME is not set and build\jdk not found. Run scripts\setup_build_tools.py first."
+            exit 1
+        }
     }
 }
 
@@ -21,6 +26,8 @@ if (-not $env:ANDROID_HOME) {
     $sdk = Join-Path $ROOT "build\android-sdk"
     if (Test-Path "$sdk\cmdline-tools\latest\bin\sdkmanager.bat") {
         $env:ANDROID_HOME = $sdk
+    } elseif (Test-Path "$env:LOCALAPPDATA\Android\Sdk") {
+        $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
     } else {
         Write-Error "ANDROID_HOME is not set and build\android-sdk not found. Run scripts\setup_build_tools.py first."
         exit 1
@@ -51,8 +58,10 @@ if (-not (Test-Path $distDir)) {
     New-Item -ItemType Directory -Path $distDir | Out-Null
 }
 
-$destApk = Join-Path $distDir "couch-tv-home.apk"
+$destApk = Join-Path $distDir "televishome.apk"
 Copy-Item $builtApk $destApk -Force
+# Backwards compatibility
+Copy-Item $builtApk (Join-Path $distDir "couch-tv-home.apk") -Force
 
 $hash = (Get-FileHash -Path $destApk -Algorithm SHA256).Hash
 $size = (Get-Item $destApk).Length

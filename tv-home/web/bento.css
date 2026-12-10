@@ -1,26 +1,52 @@
 /* ==========================================================================
-   BENTO THEME: Dual Curved Floating Windows with Refined Glass Console
-   Strict 4px outer screen margins, 12px app bar spacing, rich color depth.
-   Optimal 60 FPS TV performance: zero CPU reflows, hardware accelerated CSS.
+   BENTO THEME: Full-Bleed Diffusion Tiles Matrix & Bottom Dock Console
+   Responsive auto-layout:
+   - Full width & full height tile matrix background spanning from top to bottom
+   - Weather anchored top-left: degrees, divider, location & condition (no cloud icon)
+   - Clock mid-left: light weight wide font (Unbounded/Monument 200), PM aligned to top, date below
+   - Continue playing shelf: vertical cards, image bottom blur, streaming service, enlarged title, season & rounded progress bar
+   - HDMI inputs row: capsule pills properly spaced above dock
+   - Apps dock: frosted glass container, reflections strictly inside dock at 20% opacity,
+     equal left & right padding filling container.
    ========================================================================== */
 
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/unbounded-latin-variable.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  --bento-orb-x: 75%;
-  --bento-orb-y: 28%;
-  --bento-orb-color: rgba(255, 175, 45, 0.95);
-  --bento-orb-glow: rgba(235, 105, 25, 0.65);
-  --bento-sky-gradient: radial-gradient(circle at 18% 28%, rgba(65, 120, 240, 0.5) 0%, transparent 55%), radial-gradient(circle at 82% 75%, rgba(165, 55, 215, 0.45) 0%, transparent 60%), radial-gradient(circle at 50% 90%, rgba(20, 180, 160, 0.35) 0%, transparent 50%), linear-gradient(135deg, #0c1228 0%, #1e1238 45%, #09202a 100%);
-  --bento-ambient-bleed: rgba(235, 110, 35, 0.22);
-  --bento-focus-glow: rgba(255, 255, 255, 0.45);
-  --bento-text-color: #ffffff;
-  --bento-console-bg: linear-gradient(180deg, rgba(26, 29, 36, 0.92) 0%, rgba(15, 17, 22, 0.96) 100%);
+  --bento-wide-font: 'Unbounded', system-ui, -apple-system, sans-serif;
+  --bento-sans-font: Inter, "Roboto", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --bento-sky-bg: #060b14;
+  --bento-sky-gradient: radial-gradient(ellipse 120% 100% at 50% 30%, #0c1a2e 0%, #060e1a 60%, #03070f 100%);
+  --bento-focus-glow: rgba(140, 190, 255, 0.55);
+  --bento-tile-blur: 12px;
 }
 
 /* Base Bento visibility switches & Dark Canvas */
+html.theme-bento *,
+html.theme-bento *::before,
+html.theme-bento *::after {
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: optimizeLegibility !important;
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-touch-callout: none !important;
+}
+
+html.theme-bento img {
+  image-rendering: -webkit-optimize-contrast !important;
+}
+
 html.theme-bento body {
   background: #000000 !important;
   overflow: hidden !important;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--bento-sans-font) !important;
   -webkit-font-smoothing: antialiased;
   padding: 0 !important;
   margin: 0 !important;
@@ -32,15 +58,13 @@ html.theme-bento header.top {
 
 html.theme-bento .scenes,
 html.theme-bento .bg,
-html.theme-bento .scrim,
-html.theme-bento .ambient-lighting,
-html.theme-bento .weather-canvas {
+html.theme-bento .scrim {
   display: none !important;
 }
 
 /* ==========================================================================
-   WINDOW 1 (TOP BENTO BOX): CELESTIAL SKY, CLOCK & WEATHER
-   Curved window floating with strict 4px outer screen margin
+   FULL WIDTH FULL PAGE TILES BACKGROUND
+   Spans from bottom to top, covering the entire screen
    ========================================================================== */
 .bento-top-box {
   display: none;
@@ -49,239 +73,567 @@ html.theme-bento .weather-canvas {
 html.theme-bento .bento-top-box {
   display: block !important;
   position: fixed !important;
-  top: 4px !important;
-  left: 4px !important;
-  right: 4px !important;
-  bottom: 278px !important;
-  height: auto !important;
-  border-radius: 20px !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  border-radius: 0 !important;
   overflow: hidden !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4) !important;
-  z-index: 1 !important;
+  border: none !important;
+  box-shadow: none !important;
+  z-index: 0 !important;
   pointer-events: none !important;
+  background: transparent !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.bento-diffusion-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  display: block !important;
+  pointer-events: none !important;
+  border-radius: 0 !important;
+  filter: saturate(135%) contrast(106%);
 }
 
 .bento-sky {
-  position: absolute !important;
+  position: fixed !important;
   inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
   overflow: hidden !important;
   pointer-events: none !important;
+  z-index: 0 !important;
+  background: var(--bento-sky-bg, #02040a);
+}
+
+/* Tactile Grain Overlay - Crisp & Visible Frosted Blur */
+.bento-grain {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='5.0' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E") !important;
+  opacity: 0.03 !important;
+  mix-blend-mode: overlay !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
 }
 
 .bento-gradient {
   position: absolute;
-  inset: -50px;
+  inset: -3.125rem;
   background: var(--bento-sky-gradient);
   transition: background 2.5s cubic-bezier(0.4, 0, 0.2, 1);
   will-change: background;
 }
 
-/* Pulsating Solar / Lunar Orb - Drastic Breathing Animation */
-.bento-orb-wrap {
-  position: absolute;
-  left: var(--bento-orb-x);
-  top: var(--bento-orb-y);
-  transform: translate(-50%, -50%);
-  transition: left 3s cubic-bezier(0.2, 0.8, 0.4, 1), top 3s cubic-bezier(0.2, 0.8, 0.4, 1);
-  will-change: left, top;
-}
-
-.bento-orb {
-  width: 290px;
-  height: 290px;
-  border-radius: 50%;
-  background: var(--bento-orb-color);
-  box-shadow: 0 0 160px 80px var(--bento-orb-glow);
-  filter: blur(52px);
-  animation: bentoOrbBreathe 5.2s ease-in-out infinite alternate;
-  will-change: transform, opacity, filter, box-shadow;
-}
-
-@keyframes bentoOrbBreathe {
-  0% {
-    transform: scale(0.80) translateY(-16px) translateZ(0);
-    opacity: 0.70;
-    filter: blur(44px);
-    box-shadow: 0 0 120px 60px var(--bento-orb-glow);
-  }
-  50% {
-    transform: scale(1.10) translateY(8px) translateZ(0);
-    opacity: 0.90;
-    filter: blur(56px);
-    box-shadow: 0 0 220px 110px var(--bento-orb-glow);
-  }
-  100% {
-    transform: scale(1.36) translateY(24px) translateZ(0);
-    opacity: 1.0;
-    filter: blur(68px);
-    box-shadow: 0 0 320px 160px var(--bento-orb-glow);
-  }
-}
-
-/* Tactile Grain Overlay - Crisp & Visible */
-.bento-grain {
-  position: absolute;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-  opacity: 0.42;
-  mix-blend-mode: overlay;
-  pointer-events: none;
-}
-
-/* Ambient Stage Inside Top Window */
+/* Atmospheric Stage Overlays */
 .bento-stage {
-  position: absolute !important;
+  position: fixed !important;
   inset: 0 !important;
-  display: flex !important;
-  justify-content: space-between !important;
-  align-items: flex-end !important;
-  padding: 30px 42px !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  pointer-events: none !important;
+  z-index: 5 !important;
   box-sizing: border-box !important;
-  color: var(--bento-text-color) !important;
-  transition: color 2s ease !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+
+/* ==========================================================================
+   TOP RIGHT ACTION CONTROLS: HDMI INPUTS & SETTINGS
+   ========================================================================== */
+.bento-top-controls {
+  display: none;
+}
+
+html.theme-bento .bento-top-controls {
+  position: absolute !important;
+  top: 4.5vh !important;
+  right: 3.2vw !important;
+  left: auto !important;
+  bottom: auto !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 0.75rem !important;
+  height: 4rem !important;
+  pointer-events: auto !important;
+  z-index: 10 !important;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.45s ease !important;
+}
+
+.bento-inputs-track {
+  display: none;
+}
+
+html.theme-bento .bento-inputs-track,
+html.theme-bento #bento-inputs-track {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 0.625rem !important;
+  height: 4rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+.bento-input-btn {
+  font-family: var(--bento-sans-font) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.625rem !important;
+  height: 4rem !important;
+  padding: 0 1.5rem !important;
+  border-radius: 2rem !important;
+  background: rgba(30, 20, 28, 0.32) !important;
+  backdrop-filter: blur(1.75rem) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(1.75rem) saturate(170%) !important;
+  border: 0.125rem solid transparent !important;
+  box-sizing: border-box !important;
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.35) !important;
+  color: #ffffff !important;
+  font-size: 1.125rem !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  outline: none !important;
+  transform: scale(1) translateZ(0) !important;
+  transition: transform 0.14s ease,
+              opacity 0.14s ease !important;
+}
+
+.bento-input-btn svg {
+  width: 1.35rem !important;
+  height: 1.35rem !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8 !important;
+  opacity: 0.9 !important;
+  transition: opacity 0.14s ease !important;
+}
+
+.bento-input-btn svg.solid,
+.bento-input-btn svg.solid path {
+  fill: currentColor !important;
+  stroke: none !important;
+  stroke-width: 0 !important;
+}
+
+.bento-input-btn:hover,
+.bento-input-btn.focus {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 0.0625rem rgba(255, 255, 255, 0.90),
+              0 0 1rem 0.1875rem rgba(255, 255, 255, 0.45) !important;
+  color: #000000 !important;
   z-index: 2 !important;
+  transform: scale(1.08) translateZ(0) !important;
+  transform-origin: center center !important;
+  animation: none !important;
 }
 
-.bento-stage-left {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+.bento-input-btn:hover svg,
+.bento-input-btn.focus svg {
+  opacity: 1 !important;
+  stroke: #000000 !important;
 }
 
-.bento-date {
-  font-size: 20px !important;
-  font-weight: 400 !important;
-  letter-spacing: -0.2px !important;
-  margin-bottom: 4px !important;
-  opacity: 0.60 !important;
+.bento-input-btn:hover svg.solid,
+.bento-input-btn.focus svg.solid,
+.bento-input-btn:hover svg.solid path,
+.bento-input-btn.focus svg.solid path {
+  fill: #000000 !important;
+  stroke: none !important;
+  stroke-width: 0 !important;
 }
 
-.bento-time {
-  font-size: 88px !important;
-  font-weight: 300 !important;
-  line-height: 0.95 !important;
-  letter-spacing: -2.5px !important;
-  font-variant-numeric: tabular-nums !important;
-  display: flex !important;
-  align-items: baseline !important;
+.bento-top-actions {
+  display: none;
 }
 
-.bento-time small {
-  font-size: 26px !important;
-  font-weight: 300 !important;
-  letter-spacing: 0 !important;
-  margin-left: 8px !important;
-  opacity: 0.60 !important;
+html.theme-bento .bento-top-actions {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  bottom: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 4rem !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  pointer-events: auto !important;
+  z-index: 10 !important;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.45s ease !important;
 }
 
-.bento-stage-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: flex-end;
-  text-align: right;
+.bento-action-btn {
+  width: 4rem !important;
+  height: 4rem !important;
+  border-radius: 50% !important;
+  background: rgba(30, 20, 28, 0.32) !important;
+  backdrop-filter: blur(1.75rem) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(1.75rem) saturate(170%) !important;
+  border: 0.125rem solid transparent !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+  color: #ffffff !important;
+  box-sizing: border-box !important;
+  transform: scale(1) translateZ(0) !important;
+  transition: transform 0.14s ease,
+              opacity 0.14s ease !important;
+  outline: none !important;
 }
 
-.bento-temp {
-  font-size: 38px !important;
-  font-weight: 300 !important;
-  line-height: 1 !important;
-  letter-spacing: -1px !important;
-  margin-bottom: 3px !important;
+.bento-action-btn svg {
+  width: 1.85rem !important;
+  height: 1.85rem !important;
+  fill: #ffffff !important;
+  stroke: none !important;
+  opacity: 1 !important;
+  transition: opacity 0.14s ease !important;
 }
 
-.bento-cond {
-  font-size: 15px !important;
-  font-weight: 400 !important;
-  opacity: 0.70 !important;
+.bento-action-btn:hover,
+.bento-action-btn.focus {
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 0 0 0.0625rem rgba(255, 255, 255, 0.90),
+              0 0 1rem 0.1875rem rgba(255, 255, 255, 0.45) !important;
+  color: #000000 !important;
+  z-index: 2 !important;
+  transform: scale(1.08) translateZ(0) !important;
+  transform-origin: center center !important;
+  animation: none !important;
 }
 
-.bento-place {
-  font-size: 13px !important;
-  font-weight: 400 !important;
-  opacity: 0.50 !important;
-  margin-top: 2px !important;
+.bento-action-btn:hover svg,
+.bento-action-btn.focus svg {
+  opacity: 1 !important;
+  fill: #000000 !important;
+  stroke: none !important;
+}
+
+html.theme-bento .sleep-menu {
+  position: fixed !important;
+  top: calc(4.5vh + 4.5rem) !important;
+  right: 3.2vw !important;
+  left: auto !important;
+  z-index: 100 !important;
+}
+
+html.theme-bento .gear-pop {
+  z-index: 100 !important;
 }
 
 /* ==========================================================================
-   WINDOW 2 (BOTTOM BENTO BOX): 3-ROW FROSTED GLASS CONSOLE
-   Curved window floating with strict 4px outer screen margin & compact height
+   CLOCK: CENTERED WITH LIGHT WEIGHT WIDE FONT, TOP-ALIGNED PM & SUBTLE GLOW
    ========================================================================== */
-html.theme-bento main.home {
-  position: fixed !important;
-  bottom: 4px !important;
-  left: 4px !important;
-  right: 4px !important;
-  top: auto !important;
-  height: 270px !important;
-  z-index: 10 !important;
-  background: var(--bento-console-bg) !important;
-  backdrop-filter: blur(40px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(160%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 20px !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5) !important;
-  box-sizing: border-box !important;
-  padding: 20px 32px 20px 32px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: space-between !important;
-  margin: 0 !important;
-  opacity: 1 !important;
-  transform: none !important;
-  gap: 14px !important;
-  transition: box-shadow 2s ease, border-color 2s ease !important;
+.bento-stage-left {
+  display: none;
 }
 
-/* ROW 1: CONTINUE WATCHING CHIPS */
+html.theme-bento .bento-stage-left {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  width: 100% !important;
+  position: absolute !important;
+  top: var(--bento-clock-top, calc(4.5vh + 4rem)) !important;
+  bottom: var(--bento-clock-bottom, 22rem) !important;
+  left: 0 !important;
+  right: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: none !important;
+  z-index: 5 !important;
+  transition: top 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              bottom 0.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.theme-bento.kw-off .bento-stage-left,
+html.theme-bento:has(#shelf-section.empty) .bento-stage-left,
+html.theme-bento.shelf-empty .bento-stage-left {
+  bottom: var(--bento-clock-bottom, 12.625rem) !important;
+}
+
+html.theme-bento.bento-ambient #bento-stage #bento-clock-section {
+  top: 0 !important;
+  bottom: 0 !important;
+}
+
+.bento-time {
+  font-family: var(--bento-wide-font) !important;
+  font-size: 12rem !important;
+  font-weight: 200 !important;
+  line-height: 0.85 !important;
+  letter-spacing: -0.125rem !important;
+  font-variant-numeric: tabular-nums !important;
+  display: inline-flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  color: #ffffff !important;
+  text-shadow: 0 0.25rem 1.75rem rgba(0, 0, 0, 0.55),
+               0 0.125rem 0.625rem rgba(0, 0, 0, 0.40) !important;
+}
+
+.bento-digit {
+  position: relative !important;
+  display: inline-block !important;
+  overflow: hidden !important;
+  height: 0.85em !important;
+  line-height: 0.85 !important;
+  min-width: 1ch !important;
+  vertical-align: top !important;
+  text-align: center !important;
+}
+
+.bento-digit-val {
+  display: block !important;
+  height: 100% !important;
+  line-height: 0.85 !important;
+  transform: translate3d(0, 0, 0) !important;
+  transition: transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.55s ease !important;
+  will-change: transform, opacity !important;
+}
+
+.bento-digit-val.bento-digit-next {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  transform: translate3d(0, 100%, 0) !important;
+  opacity: 0.3 !important;
+}
+
+.bento-digit.rolling > .bento-digit-val:not(.bento-digit-next) {
+  transform: translate3d(0, -100%, 0) !important;
+  opacity: 0.2 !important;
+}
+
+.bento-digit.rolling > .bento-digit-val.bento-digit-next {
+  transform: translate3d(0, 0, 0) !important;
+  opacity: 1 !important;
+}
+
+.bento-colon {
+  display: inline-block !important;
+  height: 0.85em !important;
+  line-height: 0.85 !important;
+  vertical-align: top !important;
+  min-width: 0.4ch !important;
+  text-align: center !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-digit-val {
+    transition: none !important;
+  }
+}
+
+.bento-ampm {
+  font-family: var(--bento-wide-font) !important;
+  font-size: 3rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.0625rem !important;
+  margin-left: 0.875rem !important;
+  margin-top: 0.5rem !important;
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  line-height: 0.95 !important;
+  align-self: flex-start !important;
+  opacity: 0.95 !important;
+  color: #ffffff !important;
+  text-shadow: 0 0.125rem 0.75rem rgba(0, 0, 0, 0.50) !important;
+}
+
+.bento-ampm span {
+  display: block !important;
+  line-height: 0.95 !important;
+}
+
+.bento-weather,
+.bento-date {
+  font-family: var(--bento-wide-font) !important;
+  font-size: 1.5rem !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.3rem !important;
+  text-transform: uppercase !important;
+  text-align: center !important;
+  opacity: 0.90 !important;
+  color: #ffffff !important;
+  text-shadow: 0 0.125rem 0.75rem rgba(0, 0, 0, 0.50) !important;
+}
+
+.bento-date {
+  margin-top: 0 !important;
+  margin-bottom: 0.875rem !important;
+}
+
+.bento-weather {
+  margin-top: 0.875rem !important;
+  margin-bottom: 0 !important;
+}
+
+/* ==========================================================================
+   VERTICAL AUTO-LAYOUT STACK: SHELF (16px gap) -> INPUTS (16px gap) -> DOCK
+   ========================================================================== */
+html.theme-bento main.home {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  top: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  overflow: visible !important;
+  z-index: 10 !important;
+  pointer-events: auto !important;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.45s ease !important;
+}
+
+/* ==========================================================================
+   ROW 1: CONTINUE WATCHING SHELF
+   Horizontal cards: cover image on left with ambient blur bleed into key color,
+   primary color extraction, title, season, rounded progress bar and card shadow
+   ========================================================================== */
 html.theme-bento .shelf {
   position: relative !important;
   top: auto !important;
   left: auto !important;
   right: auto !important;
   bottom: auto !important;
-  height: 76px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  display: flex !important;
-  align-items: center !important;
-  overflow: hidden !important;
+  height: auto !important;
   width: 100% !important;
+  margin: 0 !important;
+  padding: 0 3.2vw !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
   flex-shrink: 0 !important;
 }
 
+html.theme-bento .shelf.empty,
+html.theme-bento.kw-off .shelf {
+  display: none !important;
+}
+
 html.theme-bento .shelf-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 0 1.5rem 0 !important;
+  padding: 0 !important;
+}
+
+html.theme-bento .shelf-head h2,
+html.theme-bento #shelf-title {
+  font-family: var(--bento-wide-font) !important;
+  font-size: 1.375rem !important;
+  font-weight: 300 !important;
+  letter-spacing: 0.125rem !important;
+  text-transform: uppercase !important;
+  color: #ffffff !important;
+  text-shadow: 0 0.0625rem 0.25rem rgba(0, 0, 0, 0.6) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+}
+
+html.theme-bento .shelf-head .status {
   display: none !important;
 }
 
 html.theme-bento .shelf-row {
   display: flex !important;
   align-items: center !important;
+  justify-content: center !important;
   width: 100% !important;
-  height: 100% !important;
+  height: 6.5rem !important;
+  overflow: visible !important;
 }
 
 html.theme-bento .shelf-clip {
   width: 100% !important;
   height: 100% !important;
-  overflow: hidden !important;
+  overflow: visible !important;
+  display: flex !important;
+  justify-content: center !important;
+}
+
+html.theme-bento .shelf-clip.overflowing {
+  justify-content: flex-start !important;
 }
 
 html.theme-bento .shelf-track {
   display: flex !important;
   align-items: center !important;
-  gap: 14px !important;
+  justify-content: center !important;
+  gap: 1.5rem !important;
   height: 100% !important;
+  overflow: visible !important;
+  margin: 0 auto !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+  will-change: transform !important;
 }
 
-html.theme-bento .shelf-track .tile.ncard {
-  height: 76px !important;
-  min-width: 280px !important;
-  max-width: 360px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 16px !important;
+html.theme-bento .shelf-track.overflowing {
+  justify-content: flex-start !important;
+  margin: 0 !important;
+  width: max-content !important;
+}
+
+html.theme-bento .shelf-track .tile.ncard,
+html.theme-bento .shelf-track .tile {
+  height: 6.5rem !important;
+  width: 23rem !important;
+  min-width: 23rem !important;
+  max-width: 23rem !important;
+  background-color: var(--card-color, #172437) !important;
+  border: none !important;
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.45), 0 0.125rem 0.375rem rgba(0, 0, 0, 0.3) !important;
+  border-radius: 1.3125rem !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -289,197 +641,249 @@ html.theme-bento .shelf-track .tile.ncard {
   box-sizing: border-box !important;
   cursor: pointer !important;
   transform: scale(1) translateZ(0) !important;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1),
-              background 0.18s ease,
-              border-color 0.18s ease,
-              box-shadow 0.18s ease !important;
+  transform-origin: center center !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1),
+              box-shadow 0.14s ease,
+              opacity 0.14s ease !important;
+  will-change: transform !important;
   position: relative !important;
   flex-shrink: 0 !important;
   padding: 0 !important;
   margin: 0 !important;
-  gap: 0 !important;
 }
 
-html.theme-bento .shelf-track .ncard .thumb {
-  width: 114px !important;
-  height: 76px !important;
-  min-width: 114px !important;
-  max-width: 114px !important;
+/* Hardware-accelerated ambient glow bleeding smoothly across card using extracted dominant color */
+html.theme-bento .shelf-track .ncard .thumb-ambient {
+  display: block !important;
+  position: absolute !important;
+  left: -1rem !important;
+  top: -1rem !important;
+  width: 14rem !important;
+  height: calc(100% + 2rem) !important;
   object-fit: cover !important;
-  border-radius: 15px 0 0 15px !important;
-  flex-shrink: 0 !important;
-  margin: 0 !important;
+  filter: blur(28px) saturate(190%) !important;
+  opacity: 0.95 !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
 }
 
-html.theme-bento .shelf-track .ncard .t {
-  padding: 8px 16px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center !important;
-  flex: 1 !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
-  text-align: left !important;
+html.theme-bento .shelf-track .ncard::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  background: radial-gradient(circle at 15% 50%, var(--card-color, #172437) 0%, rgba(10, 16, 26, 0.95) 90%) !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+/* Crisp cover image on left, fading smoothly rightward into card color */
+html.theme-bento .shelf-track .ncard .thumb {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 11.5rem !important;
   height: 100% !important;
-  box-sizing: border-box !important;
-  position: relative !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  border-radius: 1.3125rem 0 0 1.3125rem !important;
+  z-index: 2 !important;
+  margin: 0 !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 15%,
+    rgba(0, 0, 0, 0.92) 30%,
+    rgba(0, 0, 0, 0.75) 45%,
+    rgba(0, 0, 0, 0.50) 60%,
+    rgba(0, 0, 0, 0.25) 75%,
+    rgba(0, 0, 0, 0.08) 88%,
+    transparent 100%
+  ) !important;
+  mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 15%,
+    rgba(0, 0, 0, 0.92) 30%,
+    rgba(0, 0, 0, 0.75) 45%,
+    rgba(0, 0, 0, 0.50) 60%,
+    rgba(0, 0, 0, 0.25) 75%,
+    rgba(0, 0, 0, 0.08) 88%,
+    transparent 100%
+  ) !important;
 }
 
+html.theme-bento .shelf-track .ncard .thumb.none {
+  display: none !important;
+}
+
+/* Smooth multi-stop easing gradient blending seamlessly into primary color */
+html.theme-bento .shelf-track .ncard .card-overlay {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.1) 0%,
+    transparent 15%,
+    color-mix(in srgb, var(--card-color, #172437) 20%, transparent) 30%,
+    color-mix(in srgb, var(--card-color, #172437) 50%, transparent) 45%,
+    color-mix(in srgb, var(--card-color, #172437) 80%, transparent) 60%,
+    var(--card-color, #172437) 75%,
+    var(--card-color, #172437) 100%
+  ) !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+
+/* Top-left streaming service badge in sentence case */
 html.theme-bento .shelf-track .ncard .nap {
-  display: flex !important;
-  align-items: center !important;
-  gap: 5px !important;
-  font-size: 11px !important;
-  line-height: 13px !important;
-  font-weight: 600 !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.5px !important;
-  color: rgba(255, 255, 255, 0.6) !important;
-  margin: 0 0 2px 0 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
+  display: none !important;
 }
 
 html.theme-bento .shelf-track .ncard .nap img {
-  width: 13px !important;
-  height: 13px !important;
-  border-radius: 3px !important;
-  object-fit: contain !important;
-  margin: 0 !important;
+  display: none !important;
 }
 
+/* Text block positioned strictly after image ends */
+html.theme-bento .shelf-track .ncard .t {
+  position: relative !important;
+  z-index: 4 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  padding: 0.5rem 1.25rem 0.5rem 0.5rem !important;
+  margin-left: auto !important;
+  width: 12.5rem !important;
+  max-width: 56% !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  text-align: left !important;
+}
+
+html.theme-bento .shelf-track .ncard:has(.thumb.none) .t,
+html.theme-bento .shelf-track .ncard:not(:has(.thumb)) .t {
+  padding-left: 1.25rem !important;
+}
+
+/* Reset vertical padding override */
+html.theme-bento .shelf-track .ncard.no-progress .t,
+html.theme-bento .shelf-track .ncard:not(:has(.nbar)) .t {
+  padding-bottom: 0.5rem !important;
+}
+
+/* Name of the media (title) */
 html.theme-bento .shelf-track .ncard b {
+  font-family: var(--bento-sans-font) !important;
   display: block !important;
-  font-size: 16px !important;
-  line-height: 20px !important;
-  font-weight: 600 !important;
+  width: 100% !important;
+  text-align: left !important;
+  font-size: 1.25rem !important;
+  line-height: 1.5rem !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
   color: #ffffff !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   margin: 0 !important;
+  text-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.5) !important;
 }
 
+/* Season information (above progress bar) */
 html.theme-bento .shelf-track .ncard i {
+  font-family: var(--bento-sans-font) !important;
   display: block !important;
+  width: 100% !important;
+  text-align: left !important;
   font-style: normal !important;
-  font-size: 13px !important;
-  line-height: 16px !important;
-  color: rgba(255, 255, 255, 0.65) !important;
+  font-size: 1.0625rem !important;
+  line-height: 1.3125rem !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.01em !important;
+  color: rgba(255, 255, 255, 0.75) !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
-  margin: 1px 0 0 0 !important;
+  margin: 0.1875rem 0 0 0 !important;
 }
 
-/* White 50% opacity progress bar */
+/* Progress bar removed */
 html.theme-bento .shelf-track .ncard .nbar,
 html.theme-bento .shelf-track .tile .nbar,
 html.theme-bento .shelf-track .tile .bar {
+  display: none !important;
+}
+
+/* Focused card: outline with luminous aura */
+html.theme-bento .shelf-track .tile.focus {
+  background-color: var(--card-color, #172437) !important;
+  border: none !important;
+  outline: none !important;
+  border-radius: 1.3125rem !important;
+  overflow: hidden !important;
+  box-shadow: 0 0.75rem 2.25rem rgba(0, 0, 0, 0.6),
+              0 0 1.25rem 0.25rem var(--bento-focus-glow, rgba(140, 190, 255, 0.50)) !important;
+  z-index: 10 !important;
+  transform: translateY(-2%) scale(1.06) translateZ(0) !important;
+  transform-origin: center center !important;
+  animation: none !important;
+}
+
+html.theme-bento .shelf-track .tile.focus::after {
+  content: "" !important;
   position: absolute !important;
+  inset: 0 !important;
+  border-radius: 1.3125rem !important;
+  border: 0.25rem solid rgba(255, 255, 255, 0.95) !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+  z-index: 20 !important;
+  animation: none !important;
+}
+
+
+/* ==========================================================================
+   ROW 3: FULL BLEED APPS DOCK AT SCREEN BOTTOM
+   Touches bottom, spans 100vw left-to-right, no rounded container box.
+   Backdrop blur smoothly unified into bottom stage, no hard seams or inner blurs.
+   Horizontally overflowing infinite app list.
+   ========================================================================== */
+.dock-feather {
+  display: none !important;
+}
+
+html.theme-bento .apps {
+  position: relative !important;
   bottom: 0 !important;
   left: 0 !important;
   right: 0 !important;
-  height: 4px !important;
-  margin: 0 !important;
-  border-radius: 0 !important;
-  background: rgba(255, 255, 255, 0.15) !important;
-}
-
-html.theme-bento .shelf-track .ncard .nbar i,
-html.theme-bento .shelf-track .tile .nbar i,
-html.theme-bento .shelf-track .tile .bar i {
-  display: block !important;
-  height: 100% !important;
-  background: rgba(255, 255, 255, 0.5) !important;
-  margin: 0 !important;
-  border-radius: 0 2px 2px 0 !important;
-}
-
-/* Focus State: Row 1 */
-html.theme-bento .shelf-track .tile.focus {
-  transform: scale(1.03) translateZ(0) !important;
-  background: rgba(68, 75, 90, 0.95) !important;
-  border-color: #ffffff !important;
-  box-shadow: 0 0 20px var(--bento-focus-glow) !important;
-  z-index: 5 !important;
-}
-
-/* ROW 2: INPUT CONTROLS */
-.bento-inputs-row {
-  display: none;
-}
-
-html.theme-bento .bento-inputs-row {
-  position: relative !important;
-  display: flex !important;
-  align-items: center !important;
-  height: 40px !important;
-  gap: 12px !important;
-  width: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  flex-shrink: 0 !important;
-  overflow: hidden !important;
-}
-
-.bento-input-btn {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  height: 40px !important;
-  padding: 0 20px !important;
-  border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: rgba(255, 255, 255, 0.9) !important;
-  font-size: 14px !important;
-  font-weight: 500 !important;
-  letter-spacing: -0.1px !important;
-  cursor: pointer !important;
-  white-space: nowrap !important;
-  flex-shrink: 0 !important;
-  transform: scale(1) translateZ(0) !important;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1),
-              background 0.18s ease,
-              border-color 0.18s ease,
-              box-shadow 0.18s ease !important;
-}
-
-.bento-input-btn svg {
-  width: 16px !important;
-  height: 16px !important;
-  fill: none !important;
-  stroke: currentColor !important;
-  stroke-width: 1.8 !important;
-  opacity: 0.85 !important;
-}
-
-/* Focus State: Row 2 */
-.bento-input-btn.focus {
-  transform: scale(1.04) translateZ(0) !important;
-  background: rgba(75, 82, 98, 0.95) !important;
-  border-color: #ffffff !important;
-  box-shadow: 0 0 18px var(--bento-focus-glow) !important;
-  color: #fff !important;
-  z-index: 5 !important;
-}
-
-/* ROW 3: APPS DOCK (EXACT 12PX GAP BETWEEN ICONS) */
-html.theme-bento .apps {
-  position: relative !important;
   top: auto !important;
-  left: auto !important;
-  right: auto !important;
-  bottom: auto !important;
-  transform: none !important;
-  height: 64px !important;
-  margin: 0 !important;
-  padding: 0 !important;
   width: 100% !important;
+  height: 12.625rem !important;
+  margin: 0 !important;
+  padding: 0 0 3.375rem 0 !important;
   display: flex !important;
-  align-items: center !important;
-  flex-shrink: 0 !important;
+  align-items: flex-end !important;
+  justify-content: flex-start !important;
+  border-radius: 0 !important;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(6, 10, 18, 0.40) 25%,
+    rgba(4, 8, 14, 0.75) 55%,
+    rgba(2, 4, 10, 0.94) 100%
+  ) !important;
+  border: none !important;
+  border-top: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+  z-index: 10 !important;
+}
+
+html.theme-bento .apps.centered {
+  justify-content: center !important;
 }
 
 html.theme-bento .apps .hint {
@@ -491,61 +895,197 @@ html.theme-bento .grid {
   flex-direction: row !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  gap: 12px !important;
-  width: auto !important;
-  height: 100% !important;
+  gap: 1rem !important;
+  width: max-content !important;
+  height: auto !important;
   margin: 0 !important;
-  padding: 0 !important;
+  padding: 0 3rem !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
   overflow: visible !important;
+  position: relative !important;
+  z-index: 1 !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+  will-change: transform !important;
 }
 
-/* App Tile: Normal Squircles with exact 12px gap */
+/* App Tile: Fixed dimensions, linear horizontal dock */
 html.theme-bento .grid .tile {
-  width: 64px !important;
-  height: 64px !important;
-  min-width: 64px !important;
-  max-width: 64px !important;
+  position: relative !important;
+  flex: 0 0 7rem !important;
+  width: 7rem !important;
+  height: 7rem !important;
+  min-width: 7rem !important;
+  max-width: 7rem !important;
+  aspect-ratio: 1 / 1 !important;
   margin: 0 !important;
-  border-radius: 16px !important;
-  background: rgba(255, 255, 255, 0.07) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 1.375rem !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.12) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  position: relative !important;
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.35) !important;
   box-sizing: border-box !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
-  transform: scale(1) translateZ(0) !important;
-  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1),
-              background 0.2s ease,
-              border-color 0.2s ease,
-              box-shadow 0.2s ease !important;
   padding: 0 !important;
+  overflow: visible !important;
+  transform: scale(1) translateZ(0) !important;
+  transform-origin: center center !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1),
+              opacity 0.14s ease !important;
+  will-change: transform !important;
+}
+
+html.theme-bento .grid .tile .face-reflect {
+  position: absolute !important;
+  top: calc(100% + 0.25rem) !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 100% !important;
+  transform: scaleY(-1) !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+  pointer-events: none !important;
+  opacity: 0.18 !important;
+  -webkit-mask-image: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0.85) 35%, transparent 100%) !important;
+  mask-image: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0.85) 35%, transparent 100%) !important;
+  z-index: 1 !important;
+}
+
+html.theme-bento .grid .tile .face-reflect .face {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 1.375rem !important;
+  overflow: hidden !important;
+  background: transparent !important;
+}
+
+html.theme-bento .grid .tile .face-reflect .face img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 1.375rem !important;
+  display: block !important;
 }
 
 html.theme-bento .grid .tile .face {
+  position: absolute !important;
+  inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  border-radius: 15px !important;
+  border-radius: 1.375rem !important;
   overflow: hidden !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 html.theme-bento .grid .tile .face img {
-  width: 44px !important;
-  height: 44px !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 1.375rem !important;
+  display: block !important;
+}
+
+html.theme-bento .grid .tile.app .face.icon {
+  background: #ffffff !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 1.375rem !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+html.theme-bento .grid .tile.app .face.icon img {
+  position: static !important;
+  inset: auto !important;
+  width: 50% !important;
+  height: 50% !important;
+  max-width: 50% !important;
+  max-height: 50% !important;
   object-fit: contain !important;
-  border-radius: 10px !important;
+  border-radius: 0.5rem !important;
+  display: block !important;
+}
+
+html.theme-bento .grid .tile .face.no-icon,
+html.theme-bento .grid .tile .face.word {
+  background: #ffffff !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 1.375rem !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+html.theme-bento .grid .tile .face.no-icon svg,
+html.theme-bento .grid .tile .face.word svg {
+  width: 50% !important;
+  height: 50% !important;
+  max-width: 50% !important;
+  max-height: 50% !important;
+  stroke: #1a1c22 !important;
+  stroke-width: 1.8 !important;
+  fill: none !important;
+}
+
+html.theme-bento .grid .tile .face.tool {
+  background: rgba(255, 255, 255, 0.08) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 html.theme-bento .grid .tile .face.tool svg {
-  width: 26px !important;
-  height: 26px !important;
+  width: 2.25rem !important;
+  height: 2.25rem !important;
   stroke: #ffffff !important;
   stroke-width: 1.8 !important;
+  fill: none !important;
+}
+
+html.theme-bento .grid .tile .face-reflect .face.icon,
+html.theme-bento .grid .tile .face-reflect .face.no-icon,
+html.theme-bento .grid .tile .face-reflect .face.word {
+  background: #ffffff !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 1.375rem !important;
+  overflow: hidden !important;
+}
+
+html.theme-bento .grid .tile .face-reflect .face.icon img {
+  position: static !important;
+  inset: auto !important;
+  width: 50% !important;
+  height: 50% !important;
+  object-fit: contain !important;
+}
+
+html.theme-bento .grid .tile .face-reflect .face.no-icon svg,
+html.theme-bento .grid .tile .face-reflect .face.word svg {
+  width: 50% !important;
+  height: 50% !important;
+  stroke: #1a1c22 !important;
   fill: none !important;
 }
 
@@ -553,11 +1093,227 @@ html.theme-bento .grid .tile .label {
   display: none !important;
 }
 
-/* Focus State: Row 3 */
-html.theme-bento .grid .tile.focus {
-  transform: scale(1.14) translateY(-3px) translateZ(0) !important;
-  border-color: #ffffff !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 18px var(--bento-focus-glow) !important;
-  background: rgba(60, 68, 82, 0.95) !important;
+/* Focused State: 80% white outline with luminous ambient aura & scale pop */
+@keyframes bentoFocusGlowBreathe {
+  0% {
+    box-shadow: 0 0 1rem 0.25rem rgba(255, 255, 255, 0.45),
+                0 0 2rem 0.5rem var(--bento-focus-glow, rgba(140, 190, 255, 0.35));
+  }
+  100% {
+    box-shadow: 0 0 1.375rem 0.375rem rgba(255, 255, 255, 0.60),
+                0 0 2.75rem 0.6875rem var(--bento-focus-glow, rgba(140, 190, 255, 0.50));
+  }
+}
+
+@keyframes bentoShelfFocusBreathe {
+  0% {
+    box-shadow: 0 0 0.875rem 0.1875rem rgba(255, 255, 255, 0.35),
+                0 0 1.75rem 0.375rem var(--bento-focus-glow, rgba(140, 190, 255, 0.30));
+  }
+  100% {
+    box-shadow: 0 0 1.25rem 0.3125rem rgba(255, 255, 255, 0.50),
+                0 0 2.5rem 0.625rem var(--bento-focus-glow, rgba(140, 190, 255, 0.45));
+  }
+}
+
+html.theme-bento .grid .tile.focus,
+html.theme-bento .grid .app.focus {
+  transform: translateY(-2%) scale(1.14) translateZ(0) !important;
+  transform-origin: center center !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: 0 0 1.125rem 0.3125rem rgba(255, 255, 255, 0.50),
+              0 0 2.375rem 0.625rem var(--bento-focus-glow, rgba(140, 190, 255, 0.45)) !important;
+  background: rgba(30, 20, 28, 0.32) !important;
   z-index: 10 !important;
+  animation: none !important;
+}
+
+html.theme-bento .grid .tile.focus::after,
+html.theme-bento .grid .app.focus::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: 1.375rem !important;
+  border: 0.25rem solid rgba(255, 255, 255, 0.95) !important;
+  box-sizing: border-box !important;
+  pointer-events: none !important;
+  z-index: 20 !important;
+  animation: none !important;
+}
+
+html.theme-bento .grid .tile .face::after,
+html.theme-bento .grid .tile.focus .face::after {
+  display: none !important;
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+html.theme-bento .grid .tile .face,
+html.theme-bento .grid .tile.focus .face {
+  animation: none !important;
+}
+
+html.theme-bento .grid .tile:active,
+html.theme-bento .grid .tile.app:active {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+@keyframes bentoInnerBorderBreathe {
+  0% { border-color: rgba(255, 255, 255, 0.85); }
+  50% { border-color: rgba(255, 255, 255, 1.0); }
+  100% { border-color: rgba(255, 255, 255, 0.85); }
+}
+
+/* App move mode: push app icon upwards by 1rem, dim other apps with 50% black overlay */
+html.theme-bento .grid .tile.app.lifted,
+html.theme-bento .grid .tile.app.lifted.focus {
+  z-index: 35 !important;
+  transform: translateY(-1rem) !important;
+  animation: none !important;
+  overflow: visible !important;
+}
+
+/* Black overlay on other apps at 50% */
+.move-overlay {
+  display: none !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background: rgba(0, 0, 0, 0.5) !important;
+  pointer-events: none !important;
+  z-index: 25 !important;
+}
+
+.lifting .tile.app:not(.lifted) .move-overlay,
+html.theme-bento.lifting .grid .tile.app:not(.lifted) .move-overlay {
+  display: block !important;
+}
+
+.lifting .grid .tile.app:not(.lifted)::after,
+.lifting .tile.app:not(.lifted)::after,
+html.theme-bento.lifting .grid .tile.app:not(.lifted)::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  background: rgba(0, 0, 0, 0.5) !important;
+  pointer-events: none !important;
+  z-index: 25 !important;
+}
+
+/* Left & right chevrons on each side of the move app */
+.move-chevron {
+  position: absolute !important;
+  top: 50% !important;
+  width: 1.75rem !important;
+  height: 1.75rem !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #ffffff !important;
+  z-index: 45 !important;
+  pointer-events: none !important;
+  filter: drop-shadow(0 0.125rem 0.3125rem rgba(0, 0, 0, 0.85)) !important;
+}
+
+.move-chevron.left {
+  left: -2rem !important;
+  animation: chevronNudgeLeft 0.75s ease-in-out infinite alternate !important;
+}
+
+.move-chevron.right {
+  right: -2rem !important;
+  animation: chevronNudgeRight 0.75s ease-in-out infinite alternate !important;
+}
+
+.move-chevron svg {
+  width: 1.375rem !important;
+  height: 1.375rem !important;
+  stroke: #ffffff !important;
+  stroke-width: 3 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  fill: none !important;
+}
+
+@keyframes chevronNudgeLeft {
+  0% { transform: translateY(-50%) translateX(0); opacity: 0.65; }
+  100% { transform: translateY(-50%) translateX(-0.25rem); opacity: 1; }
+}
+
+@keyframes chevronNudgeRight {
+  0% { transform: translateY(-50%) translateX(0); opacity: 0.65; }
+  100% { transform: translateY(-50%) translateX(0.25rem); opacity: 1; }
+}
+
+/* ==========================================================================
+   BENTO AMBIENT MODE (2-min inactivity)
+   ========================================================================== */
+html.theme-bento.bento-ambient .bento-top-controls {
+  transform: translate3d(0, calc(-4.5vh - 6rem), 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html.theme-bento.bento-ambient main.home {
+  transform: translate3d(0, calc(100% + 2rem), 0) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.bento-ambient-hint {
+  display: none;
+}
+
+html.theme-bento .bento-ambient-hint {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: 2.75rem !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.375rem !important;
+  color: #ffffff !important;
+  font-family: var(--bento-sans-font) !important;
+  font-size: 1.0625rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.02em !important;
+  text-shadow: 0 0.125rem 0.625rem rgba(0, 0, 0, 0.75),
+               0 0.0625rem 0.25rem rgba(0, 0, 0, 0.55) !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+  z-index: 6 !important;
+  opacity: 0 !important;
+  transform: translate3d(-50%, 1.25rem, 0) !important;
+  transition: opacity 0.45s ease,
+              transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.theme-bento .bento-ambient-hint svg {
+  width: 1.5rem !important;
+  height: 1.5rem !important;
+  stroke: #ffffff !important;
+  stroke-width: 2.5 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  fill: none !important;
+  filter: drop-shadow(0 0.125rem 0.5rem rgba(0, 0, 0, 0.75)) !important;
+}
+
+html.theme-bento.bento-ambient .bento-ambient-hint {
+  opacity: 1 !important;
+  transform: translate3d(-50%, 0, 0) !important;
+  transition-delay: 0.12s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-bento .bento-top-controls,
+  html.theme-bento main.home,
+  html.theme-bento .bento-stage-left,
+  html.theme-bento .bento-ambient-hint {
+    transition: opacity 0.2s ease !important;
+  }
 }

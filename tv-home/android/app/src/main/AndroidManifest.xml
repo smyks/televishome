@@ -103,7 +103,7 @@
 
     <application
         android:name=".App"
-        android:label="Home"
+        android:label="Televishome"
         android:icon="@drawable/icon"
         android:banner="@drawable/banner"
         android:theme="@style/Home"

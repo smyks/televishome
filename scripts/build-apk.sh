@@ -42,8 +42,9 @@ EXTRA=""
 
 echo "Building the TV home (settings built in: $CONFIG)"
 "$GW" -p "$ROOT/tv-home/android" --no-daemon -q clean assembleRelease "-PconfigJson=$CONFIG" $EXTRA
+cp "$ROOT/tv-home/android/app/build/outputs/apk/release/app-release.apk" "$ROOT/dist/televishome.apk"
 cp "$ROOT/tv-home/android/app/build/outputs/apk/release/app-release.apk" "$ROOT/dist/couch-tv-home.apk"
-OUT="$ROOT/dist/couch-tv-home.apk"
+OUT="$ROOT/dist/televishome.apk"
 
 STATUS=0
 if [ -f "$ROOT/on-tv/android/settings.gradle.kts" ] || [ -f "$ROOT/on-tv/android/settings.gradle" ]; then

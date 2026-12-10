@@ -5,6 +5,7 @@
   "use strict";
 
   var TV = window.TVOS || null;
+  if (!window.TV && TV) window.TV = TV;
   var Q = location.search;
   var MOCK = /[?&]mock\b/.test(Q);
   var PREVIEW = /[?&]preview\b/.test(Q);
@@ -56,7 +57,7 @@
   // read in readConfig() once the page starts (mock.js fills them in for previews). See docs/CONFIG.md.
   var CFG = {}, HOME = {}, TVCFG = {}, QUICK = [];
   var WXCFG = { lat: -33.8688, lon: 151.2093, place: "Sydney", timezone: "Australia/Sydney" };
-  var QUICK_ALL = ["sleep", "picture", "look", "soundscape", "screen_off", "headphones", "input", "bluetooth", "network", "tvsettings", "screensaver", "extend"];
+  var QUICK_ALL = ["sleep", "picture", "soundscape", "screen_off", "headphones", "input", "bluetooth", "network", "tvsettings", "extend"];
   // The most personal photos this TV keeps (also MAX_PHOTOS in bridge/server.py and MainActivity.kt).
   var MAX_PHOTOS = 50;
   var ON_TV = false;   // served by the on-TV app (config "mode"), which can open the TV's own settings screens
@@ -108,9 +109,10 @@
   var ST = {}, WX_SHOW = true, WX_F = false, WX_EVERY = 30, HIDDEN_TV = [];
   var IDLE_PHOTO_STEPS = [0, 5, 10, 15, 30, 60];
   var IDLE_PHOTO_SECONDS = 0, idlePhotoTimer = null, idlePhotoActive = false;
-  var WX_AMBIENT = true, WX_SUN_GRADE = true;
+  var BENTO_AMBIENT_MS = 2 * 60 * 1000;
+  var bentoAmbientTimer = null, bentoAmbientActive = false, bentoAmbientWakeUntil = 0;
   // Now playing (#31), on unless switched off; the navigation sound: system, soft or off (#32)
-  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "people";
+  var NP_ON = true, KW_ON = true, SOUND_STYLE = "system", START_FOCUS = "apps";
   // Ambient sleep soundscapes (rain, fire, waves, brown noise)
   var SOUND_TYPE = "off", SOUND_VOL = 0.5, SOUND_FADE_SLEEP = true;
   function initSoundscape() {
@@ -154,7 +156,7 @@
     window.Soundscape.play(next, SOUND_VOL);
     SOUND_TYPE = next;
     ST.soundscape = { type: next, volume: SOUND_VOL, fade_with_sleep: SOUND_FADE_SLEEP };
-    saveSettings();
+    saveSettings(true);
     renderQuick();
     note(t("soundscape") + ": " + (next === "off" ? t("timer_off") : t("sound_" + next)));
   }
@@ -235,12 +237,12 @@
     moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
     picture: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" class="fill"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>',
-    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M21.44 15.04a9.92 9.92 0 0 1-2.09 3.62 3.9 3.9 0 0 0-5.26 3.04 9.92 9.92 0 0 1-4.18 0 3.9 3.9 0 0 0-5.26-3.04 9.92 9.92 0 0 1-2.09-3.62 3.9 3.9 0 0 0 0-6.08 9.92 9.92 0 0 1 2.09-3.62 3.9 3.9 0 0 0 5.26-3.04 9.92 9.92 0 0 1 4.18 0 3.9 3.9 0 0 0 5.26 3.04 9.92 9.92 0 0 1 2.09 3.62 3.9 3.9 0 0 0 0 6.08zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
     look: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="M2.5 16l5.5-5.5 4.5 4.5 3-3 6 6"/><circle cx="16.5" cy="8.8" r="1.6"/></svg>',
     soundscape: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
     screen_off: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4M3 3l18 18"/></svg>',
     input: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 7.5v6M9.5 11l2.5 2.5 2.5-2.5"/></svg>',
-    ps5: '<svg viewBox="0 0 24 24"><path d="M7 6v12M17 6v12M7 10h10M7 14h10"/><circle cx="12" cy="12" r="8.5"/></svg>',
+    ps5: '<svg viewBox="0 0 24 24" class="solid"><path d="M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z"/></svg>',
     xbox: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 7.5c2.5 2.5 6.5 2.5 9 0M7.5 16.5c2.5-2.5 6.5-2.5 9 0M7 8c2 3.5 2 4.5 0 8M17 8c-2 3.5-2 4.5 0 8"/></svg>',
     switch: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="6" height="16" rx="3"/><rect x="13" y="4" width="6" height="16" rx="3"/><circle cx="8" cy="8" r="1" class="fill"/><circle cx="16" cy="14" r="1" class="fill"/></svg>',
     hdmi: '<svg viewBox="0 0 24 24"><path d="M4 8h16v5l-3 4H7l-3-4z"/><path d="M8 8v3M11 8v3M13 8v3M16 8v3"/></svg>',
@@ -289,7 +291,7 @@
   }
 
   var $ = function (id) { return document.getElementById(id); };
-  var data = { shows: [], showsBy: {}, apps: [], screens: [], bridge: null };
+  var data = window.COUCH_DATA = { shows: [], showsBy: {}, apps: [], screens: [], bridge: null };
   // Whose Keep watching is showing. Remembered on this TV. Any number of people: none or one shows
   // no switcher, two the pill switch, three or more a round head icon that opens a list.
   // With nobody set up, everything is shown ("both" to the bridge).
@@ -333,11 +335,82 @@
     }
     return wakeOnly;
   }
-  document.addEventListener("pointerdown", function (e) { idlePhotoInput(e); }, true);
+  document.addEventListener("pointerdown", function (e) { if (bentoAmbientPointer(e)) { resetIdlePhoto(); return; } idlePhotoInput(e); }, true);
   document.addEventListener("pointermove", function (e) {
-    if (e.movementX || e.movementY) idlePhotoInput(e);
+    if (e.movementX || e.movementY) { if (!bentoAmbientActive) resetBentoAmbient(); idlePhotoInput(e); }
   }, true);
-  document.addEventListener("touchstart", function (e) { idlePhotoInput(e); }, { capture: true, passive: false });
+  document.addEventListener("touchstart", function (e) { if (bentoAmbientPointer(e)) { resetIdlePhoto(); return; } idlePhotoInput(e); }, { capture: true, passive: false });
+  document.addEventListener("click", function (e) {
+    if (bentoAmbientActive || Date.now() < bentoAmbientWakeUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (bentoAmbientActive) { resetBentoAmbient(); resetIdlePhoto(); }
+    }
+  }, true);
+
+  function bentoAmbientAllowed() {
+    return BENTO && !kidsOn() && !document.hidden && !screenOffActive && !idleAmbientActive &&
+      !expanded && !lift && !ambientOpen &&
+      ["grid", "shelf", "binputs", "bactions", "people", "quick", "np"].indexOf(zone) >= 0;
+  }
+  function setBentoAmbient(on) {
+    var next = !!on && bentoAmbientAllowed();
+    if (bentoAmbientActive === next) return;
+    bentoAmbientActive = next;
+    document.documentElement.classList.toggle("bento-ambient", bentoAmbientActive);
+    var hintEl = $("bento-ambient-hint");
+    if (hintEl) hintEl.setAttribute("aria-hidden", bentoAmbientActive ? "false" : "true");
+    var hintTxt = $("bento-ambient-hint-text");
+    if (hintTxt) hintTxt.textContent = t("bento_ambient_hint");
+    if (!bentoAmbientActive && window.BentoTheme && window.BentoTheme.updateClockPosition) {
+      setTimeout(function () {
+        if (!bentoAmbientActive && window.BentoTheme && window.BentoTheme.updateClockPosition) {
+          window.BentoTheme.updateClockPosition();
+        }
+      }, 580);
+    }
+  }
+  function resetBentoAmbient() {
+    clearTimeout(bentoAmbientTimer);
+    bentoAmbientTimer = null;
+    setBentoAmbient(false);
+    if (!bentoAmbientAllowed()) return;
+    var ms = window.MOCK_BENTO_AMBIENT_MS > 0 ? window.MOCK_BENTO_AMBIENT_MS : BENTO_AMBIENT_MS;
+    bentoAmbientTimer = setTimeout(function () {
+      bentoAmbientTimer = null;
+      setBentoAmbient(true);
+    }, ms);
+  }
+  function bentoAmbientPointer(e) {
+    if (bentoAmbientActive && bentoAmbientAllowed()) {
+      bentoAmbientWakeUntil = Date.now() + 400;
+      resetBentoAmbient();
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      return true;
+    }
+    resetBentoAmbient();
+    return false;
+  }
+  function bentoAmbientKey(e) {
+    if (!bentoAmbientActive || !bentoAmbientAllowed()) {
+      resetBentoAmbient();
+      return false;
+    }
+    var arrow = arrowOf(e);
+    if ((arrow && arrow[1] < 0) || isBack(e) || isSettings(e)) {
+      resetBentoAmbient();
+      resetIdlePhoto();
+      e.preventDefault();
+      e.stopPropagation();
+      return true;
+    }
+    if (arrow || isOk(e) || isMenu(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return true;
+    }
+    return false;
+  }
 
   function setPeople(list) {
     PEOPLE = (list || []).filter(function (p) { return p && p.id && p.name; });
@@ -377,47 +450,35 @@
     WX_SHOW = ST.wx_show !== false;
     WX_F = (ST.wx_unit || HOME.wx_unit) === "f";   // Home settings, else home.wx_unit in config.json
     WX_EVERY = [15, 30, 60].indexOf(ST.wx_every) >= 0 ? ST.wx_every : 30;
-    WX_AMBIENT = typeof ST.ambient_weather === "boolean" ? ST.ambient_weather : HOME.ambient_weather === true;   // off unless chosen
-    WX_SUN_GRADE = typeof ST.ambient_sun_grade === "boolean" ? ST.ambient_sun_grade : HOME.ambient_sun_grade === true;
+    window.COUCH_WX_SHOW = WX_SHOW;
+    window.COUCH_WX_F = WX_F;
+    window.COUCH_WX_PLACE = (ST.place && ST.place.name) || WXCFG.place || "";
     var mine = TV_ID || CFG.default_tv;
     TVCFG = (CFG.tvs || []).filter(function (t) { return t.id === mine; })[0] || (CFG.tvs || [])[0] || {};
     // no "quick" from an older bridge: the sleep timer, and the picture switch where the TV has one
     QUICK = (Array.isArray(ST.quick) ? ST.quick : TVCFG.quick || ["sleep", "picture"])
       .filter(function (q, i, a) { return QUICK_ALL.indexOf(q) >= 0 && a.indexOf(q) === i; });
-    THEME = (Q.match(/[?&]theme=([a-z]+)/) || [])[1] || lookSetting();
-    if (THEME !== "classic" && THEME !== "oled" && THEME !== "night") THEME = "bento";
-    BENTO = THEME === "bento";
-    NIGHT = THEME === "night";
-    OLED = THEME === "oled";
-    document.documentElement.classList.toggle("theme-night", NIGHT);
-    document.documentElement.classList.toggle("theme-bento", BENTO);
-    if (BENTO && window.BentoTheme) window.BentoTheme.init();
-    document.documentElement.classList.toggle("theme-oled", OLED);
-    GLASS = glassSetting();
-    document.documentElement.classList.toggle("glass", GLASS !== "off");
-    document.documentElement.classList.toggle("glass-lite", GLASS === "lite");
-    // Lighter home: what was chosen in Home settings, else home.lighter, else on for a WebView with no
-    // CSS grid (Android 6 and older, a 1 GB box), where blur, soft shadows and drift make it crawl (#59).
-    LIGHTER = typeof ST.lighter === "boolean" ? ST.lighter : typeof HOME.lighter === "boolean" ? HOME.lighter : OLD_ENGINE;
-    document.documentElement.classList.toggle("lighter", LIGHTER);
-    ambientSync();
-    movingTiles();
-    // glass app icons (#25): set in Home settings, else home.glass_icons; off unless switched on
-    GLASS_ICONS = typeof ST.glass_icons === "boolean" ? ST.glass_icons : HOME.glass_icons === true;
+    THEME = "bento";
+    BENTO = true;
+    NIGHT = false;
+    OLED = false;
+    ST.theme = kept("tvhome.theme") || (location.search.match(/[?&]theme=([a-z0-9_-]+)/i) || [])[1] || ST.theme || HOME.theme || "gradients";
+    if (ST.theme === "fish") ST.theme = "koi";
+    window.COUCH_THEME = ST.theme;
+    document.documentElement.classList.remove("theme-night", "theme-oled");
+    document.documentElement.classList.add("theme-bento");
+    if (window.BentoTheme) {
+      if (window.BentoTheme.setTheme) window.BentoTheme.setTheme(ST.theme);
+    }
+    GLASS = "off";
+    LIGHTER = false;
+    GLASS_ICONS = false;
     NP_ON = typeof ST.now_playing === "boolean" ? ST.now_playing : HOME.now_playing !== false;
-    // the Keep watching row: Home settings win over home.keep_watching; off hides it and stops fetching it
     KW_ON = typeof ST.keep_watching === "boolean" ? ST.keep_watching : HOME.keep_watching !== false;
     document.documentElement.classList.toggle("kw-off", !KW_ON && !CARDS.length);
-    // the full screen music view is off until it is switched on in Home settings or home.ambient_music
     AMBIENT_MUSIC = typeof ST.ambient_music === "boolean" ? ST.ambient_music : HOME.ambient_music === true;
-    GLASS_FOCUS = (ST.glass_focus || HOME.glass_focus) === "glass" ? "glass" : "colour";
-    document.documentElement.classList.toggle("gi-stay", GLASS_FOCUS === "glass");
     SOUND_STYLE = ["system", "soft", "off"].indexOf(ST.nav_sound || HOME.nav_sound) >= 0 ? (ST.nav_sound || HOME.nav_sound) : "system";
-    document.documentElement.classList.toggle("glass-icons", GLASS_ICONS);
-    GLASS_AMT = glassAmount();
-    CLOCK_LIQUID = (ST.clock_style || HOME.clock_style) === "liquid";
-    START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "people";
-    glassClasses();
+    START_FOCUS = ["people", "apps", "keep_watching"].indexOf(ST.start_focus || HOME.start_focus) >= 0 ? (ST.start_focus || HOME.start_focus) : "apps";
     // a link set in Home settings wins over home.video_url; one from config.json alone means on
     VIDEO_URL = typeof ST.video_url === "string" ? ST.video_url : typeof HOME.video_url === "string" ? HOME.video_url : "";
     VIDEO_ON = !!VIDEO_URL && (typeof ST.video === "boolean" ? ST.video : true);
@@ -426,6 +487,7 @@
     initSoundscape();
     if (smartOn()) DOCK_APPS = Math.min(DOCK_APPS, 9);   // the Smart home tile takes one place in the dock
     CLOCK24 = clock24();
+    window.COUCH_CLOCK24 = CLOCK24;
     (Array.isArray(HOME.hide_packages) ? HOME.hide_packages : []).forEach(function (p) {
       if (typeof p === "string" && HIDDEN.indexOf(p) < 0) HIDDEN.push(p);
     });
@@ -444,8 +506,7 @@
     newApps = kept("tvhome.apps.new") || [];
   }
   function lookSetting() {
-    var l = ST.look || kept("tvhome.look") || HOME.look || "bento";
-    return (l === "classic" || l === "oled" || l === "night") ? l : "bento";
+    return "bento";
   }
   function glassAmount() {
     var n = parseInt(ST.glass_amount != null ? ST.glass_amount : HOME.glass_amount, 10);
@@ -549,12 +610,8 @@
   // ---------------- the photo, the clock and the big title ----------------
   // Free Creative Commons photos (backgrounds/CREDITS.md), in the order they rotate.
   var PHOTOS = [
-    { file: "tessellated-pavement", place: "Tessellated Pavement, Tasmania", by: "JJ Harrison" },
-    { file: "grose-valley", place: "Grose Valley, Blue Mountains", by: "Diliff" },
-    { file: "albury-storm", place: "Storm at sunset, Albury", key: "photo_albury", by: "Thennicke" },
-    { file: "aresquiers-beach", place: "Aresquiers beach, France", key: "photo_aresquiers", by: "Christian Ferrer" },
-    { file: "vang-vieng-sunset", place: "Vang Vieng, Laos", by: "Basile Morin" }
   ];
+  var PHOTOS = [];
   var PHOTO_MS = 90000;
 
   // A 4K screen gets the 4K copies of the built-in pictures (the same names with @2x added before
@@ -566,64 +623,21 @@
   // home.hi_res false keeps the 1080 copies on a 4K screen whose chip struggles with 3840x2160 photos
   // (an LG 43SQ700S monitor): they are four times the pixels to decode and keep in memory.
   function bgPath(name, ext, builtIn) { return "backgrounds/" + name + ((HOME.hi_res === "always" || (HI_RES && HOME.hi_res !== false)) && builtIn !== false ? "@2x" : "") + ext; }
-  var KEEP_PHOTO = false;   // Home settings, Look, Keep one photo (Classic): no rotation, same picture after a reload
+  var KEEP_PHOTO = false;
   var photo = 0, photoTimer = null, bgShown = null, bgLayer = 0, bgTicket = 0;
 
-  function photoForHour(h) {   // sunrise in the morning, green by day, sunsets in the evening
-    if (h >= 5 && h < 9) return 0;
-    if (h >= 9 && h < 13) return 1;
-    if (h >= 13 && h < 17) return 2;
-    if (h >= 17 && h < 19) return 3;
-    if (h >= 19 && h < 22) return 5;
-    return 4;
-  }
+  function photoForHour(h) { return 0; }
 
-  function setBg(url, isShow) {
-    if (!url || url === bgShown) return;
-    var ticket = ++bgTicket;   // only the latest request may land
-    var pre = new Image();
-    pre.onload = function () {
-      if (ticket !== bgTicket) return;
-      var box = $("bg");
-      while (box.children.length < 2) { var im = document.createElement("img"); im.alt = ""; box.appendChild(im); }
-      var next = box.children[bgLayer = 1 - bgLayer], prev = box.children[1 - bgLayer];
-      next.src = url;
-      next.classList.toggle("show", !!isShow);
-      next.classList.add("on");
-      prev.classList.remove("on");
-      bgShown = url;
-    };
-    pre.src = url;
-  }
+  function setBg(url, isShow) {}
 
-  // Classic: the household's own photos (Home settings) when there are any, else the five above.
-  function classicPhotos() {
-    var own = ownScenes().filter(function (s) { return sceneState().off.indexOf(s.id) < 0; });
-    if (!own.length) return PHOTOS;
-    return own.map(function (s) { return { src: s.src, place: t("scene_photo", { n: s.n }), by: "" }; });
-  }
+  function classicPhotos() { return []; }
 
   function photoKey(p) { return String(p.src || p.file || ""); }
-  function pickedPhoto() {   // the index of the photo kept, or -1 when it is gone (the household removed it)
-    var list = classicPhotos(), k = ST.keep_photo_pick;
-    if (!k) return -1;
-    for (var i = 0; i < list.length; i++) if (photoKey(list[i]) === k) return i;
-    return -1;
-  }
+  function pickedPhoto() { return -1; }
 
-  function showPhoto() {
-    if (NIGHT || BENTO) { $("place").textContent = ""; return; }   // the scenes carry their own photos
-    if (KEEP_PHOTO) { var at = pickedPhoto(); if (at >= 0) photo = at; }
-    var list = classicPhotos(), p = list[photo % list.length];
-    setBg(p.src || bgPath(p.file, ".jpg"), false);
-    $("place").textContent = (p.key ? t(p.key) : p.place) + (p.by ? "  ·  " + t("photo_by", { by: p.by }) : "");
-  }
+  function showPhoto() { $("place").textContent = ""; }
 
-  function nextPhoto() {
-    if (KEEP_PHOTO) return;
-    photo = (photo + 1) % classicPhotos().length;
-    if (zone !== "shelf") showPhoto();
-  }
+  function nextPhoto() {}
 
   // Open-Meteo gives Celsius; Fahrenheit is worked out here when Home settings asks for it.
   function tempText(c) { return WX_F ? Math.round(c * 9 / 5 + 32) + "°F" : c + "°"; }
@@ -651,7 +665,7 @@
     if (iov) iov.classList.toggle("quiet-hours", isQuietHours(SMART_IDLE.quiet_hours));
     fitDate();
     document.body.classList.toggle("night", h >= 21 || h < 6);
-    if (NIGHT || BENTO) { glassClock(hm); if (SUN_SYNC) applySunSync(); updateAmbientWeather(); }
+    if (NIGHT || BENTO) { glassClock(hm); if (SUN_SYNC) applySunSync(); }
     if (BENTO && window.BentoTheme) { window.BentoTheme.updateStage(); window.BentoTheme.updateCelestial(); }
     if (quickReady) renderQuick();
   }
@@ -662,26 +676,9 @@
   // fill is the frosted copy of the photo exactly behind each digit, so it is re-aligned whenever the
   // time changes or a scene is about to show. Only the scene showing and the next one are drawn.
   // Files: backgrounds/<photo>.jpg, and optionally <photo>-glass.jpg and <photo>-fg.webp.
-  var SCENE_LIB = [
-    // Photos are the generated scene-*.jpg set in backgrounds/. Drop your own 1920x1080 JPEGs in there
-    // and name them here. Each one can have:
-    //   fg: true     backgrounds/<photo>-fg.webp, a transparent copy of everything in front of the sky
-    //                (peaks, trees, hills), drawn over the clock so the scenery overlaps its digits
-    //   glass: true  backgrounds/<photo>-glass.jpg, a blurred and brightened copy of the photo used
-    //                as the clock's frosted fill (without it the fill is the photo itself)
-    //   water: 0.55  the waterline, as a share of the screen height: above it the clock is sharp,
-    //                below it a blurred copy shows like a reflection
-    // Your own scenes are not listed here: tools/make-scene.py makes them and home.my_scenes in
-    // config.json names them (myScenes() below, docs/MAKE-A-SCENE.md).
-    // Each scene's clock and date positions are in app.css (.s-<id>, .scene-<id> .date).
-    { id: "night", photo: "scene-night", fg: true, glass: true },
-    { id: "golden", photo: "scene-golden", fg: true, glass: true },
-    { id: "water", photo: "scene-water", fg: false, glass: true, water: 0.55 },   // the underside of the surface
-    { id: "fog", photo: "scene-fog", fg: true, glass: true },
-    { id: "dawn", photo: "scene-dawn", fg: true, glass: true }
-  ];
-  var BUILT_IN = SCENE_LIB.slice();   // readConfig() adds your own scenes to SCENE_LIB
-  var SCENES = SCENE_LIB.slice(), SCENE_MS = 20000, SUN_SYNC = false;
+  var SCENE_LIB = [];
+  var BUILT_IN = [];
+  var SCENES = [], SCENE_MS = 20000, SUN_SYNC = false;
   var scene = 0, sceneEls = [], glassShown = "", lastKeyAt = 0;
 
   // Your own scenes (home.my_scenes in config.json), made with tools/make-scene.py: the photo, glass
@@ -750,24 +747,8 @@
 
   function buildScenes() {
     var box = $("scenes");
-    sceneEls = SCENES.map(function (s) {
-      var el = document.createElement("div");
-      el.className = "scene s-" + sceneClass(s);
-      el.innerHTML = '<img class="sbg" alt="">' + (s.video ? '<video class="svid" muted loop playsinline preload="none"></video>' : "") +
-        '<div class="shade"></div><div class="gclock"></div>' +
-        (s.water ? '<div class="gclock under"></div>' : "") + (s.fg ? '<img class="fg" alt="">' : "");
-      if (s.mine) {   // your own scene: its clock from config.json (app.css, "your own scenes")
-        el.className += " x-" + s.x + (s.inter ? " f-inter" : "") + (s.dark ? " t-dark" : "");
-        el.style.setProperty("--my-top", s.y * 100 + "vh");
-        el.style.setProperty("--my-size", s.size * 100 + "vh");
-        el.style.setProperty("--my-weight", s.weight);
-        el.querySelector(".sbg").onerror = function () { lostScene(s); };
-        var fg = el.querySelector(".fg");
-        if (fg) fg.onerror = function () { fg.style.display = "none"; };   // "cutout": true but no file: the clock stays in front
-      }
-      box.appendChild(el);
-      return el;
-    });
+    if (box) box.innerHTML = "";
+    sceneEls = [];
   }
 
   // An own scene whose photo is not on this TV (option A with an app built before the scene was
@@ -864,10 +845,10 @@
     v.removeAttribute("src");
     try { v.load(); } catch (e) {}
   }
-  function pauseVideo() { stopSoundscape(); if (window.AmbientWeather) window.AmbientWeather.pause(); var v = $("bgvid"); if (v.getAttribute("src")) v.pause(); sceneVideos(false); }
+  function pauseVideo(keepSound) { if (!keepSound) stopSoundscape(); var v = $("bgvid"); if (v.getAttribute("src")) v.pause(); sceneVideos(false); }
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { saveFocusNow(); pauseVideo(); }
-    else { setIdleAmbient(false); resetSmartIdle(); startVideo(); sceneVideos(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); }
+    if (document.hidden) { saveFocusNow(); pauseVideo(); setBentoAmbient(false); clearTimeout(bentoAmbientTimer); bentoAmbientTimer = null; }
+    else { setIdleAmbient(false); resetSmartIdle(); startVideo(); sceneVideos(true); resetIdlePhoto(); resetBentoAmbient(); }
   });
 
   // A scene's own clip (home.my_scenes[].video): only the scene on screen plays, and only while the
@@ -902,6 +883,7 @@
   }
 
   function showScene(i) {
+    if (!SCENES.length || !sceneEls.length) return;
     var prev = scene;
     scene = i;
     readyScene(i);
@@ -1031,6 +1013,7 @@
 
   // the settings screen covers the scenes, so they wait (one less thing for a small TV stick to draw)
   function nextScene() {
+    if (!SCENES.length || !sceneEls.length) return;
     if (zone !== "settings" && sceneMayChange()) {
       if (SUN_SYNC) applySunSync();
       else showScene(nextFrom(scene));
@@ -1047,35 +1030,17 @@
     return { alt: alt, hourAngle: hourAngle };
   }
 
-  // The ambient weather effects follow the settings: off unless chosen, never under Lighter home or
-  // on an old engine (the slow boxes Lighter home is for), and not while an app or Settings is up.
-  function ambientSync() {
-    var a = window.AmbientWeather;
-    if (!a) return;
-    a.setLighter(LIGHTER || OLD_ENGINE);
-    a.setEnabled(WX_AMBIENT && WX_SHOW);
-    a.setSunGradeEnabled(WX_SUN_GRADE && !LIGHTER && !OLD_ENGINE);
-    updateAmbientWeather();
-  }
-
-  function updateAmbientWeather() {
-    if (!window.AmbientWeather) return;
-    var pos = getSunPos();
-    window.AmbientWeather.setWeather(WX_SHOW ? data.weather : null, pos);
-  }
-
   // The bridge's reading for the place in config.json, or straight from Open-Meteo with no bridge
   // or when Home settings chose another place. Hidden when Home settings switched the weather off.
   function refreshWeather() {
     if ((!NIGHT && !BENTO) || !WX_SHOW) {
-      updateAmbientWeather();
       return Promise.resolve();
     }
     var direct = OFFLINE || !!(ST.place && isFinite(ST.place.lat));
     return (direct ? weatherDirect() : api("GET", "/api/weather")).then(function (j) {
       data.weather = j;
       clock();
-      updateAmbientWeather();
+      if (window.BentoTheme && window.BentoTheme.updateStage) window.BentoTheme.updateStage();
     }, function () {});
   }
 
@@ -1188,6 +1153,57 @@
       }
     };
     img.onerror = fallback;
+    img.src = url;
+  }
+
+  function extractPrimaryColor(url, title, cb) {
+    var key = "pri:" + (url || title);
+    if (paletteCache[key]) { cb(paletteCache[key]); return; }
+    function fallback() {
+      var str = (title || "");
+      var h = 0;
+      for (var i = 0; i < str.length; i++) {
+        h = ((h << 5) - h) + str.charCodeAt(i);
+        h |= 0;
+      }
+      var hue = Math.abs(h) % 360;
+      var c = "hsl(" + hue + ", 55%, 20%)";
+      paletteCache[key] = c;
+      cb(c);
+    }
+    fallback();
+    if (!url) return;
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function () {
+      try {
+        var canvas = document.createElement("canvas");
+        canvas.width = 16;
+        canvas.height = 16;
+        var ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 16, 16);
+        var data = ctx.getImageData(0, 0, 16, 16).data;
+        var maxScore = -1, bestR = 25, bestG = 40, bestB = 70;
+        for (var i = 0; i < data.length; i += 4) {
+          var r = data[i], g = data[i + 1], b = data[i + 2];
+          var maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+          var sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
+          var score = sat * (maxC > 35 && maxC < 240 ? 1 : 0.2);
+          if (score > maxScore) {
+            maxScore = score;
+            bestR = r; bestG = g; bestB = b;
+          }
+        }
+        var factor = Math.min(1, 80 / Math.max(bestR, bestG, bestB, 1));
+        var cardR = Math.max(16, Math.round(bestR * factor));
+        var cardG = Math.max(22, Math.round(bestG * factor));
+        var cardB = Math.max(34, Math.round(bestB * factor));
+        var color = "rgb(" + cardR + ", " + cardG + ", " + cardB + ")";
+        paletteCache[key] = color;
+        cb(color);
+      } catch (e) {}
+    };
     img.src = url;
   }
 
@@ -1589,8 +1605,8 @@
         el.innerHTML = ICONS.picture + "<span>" + esc(picLabel()) + "</span>";
         el.classList.toggle("off", !picCanSet);
       } else if (q === "look") {
-        var nextLbl = THEME === "bento" ? t("night_look") : (THEME === "night" ? t("oled_look") : (THEME === "oled" ? t("classic_look") : t("bento_look")));
-        el.innerHTML = ICONS.look + "<span>" + esc(nextLbl) + "</span>";
+        var curTheme = (window.BentoTheme && window.BentoTheme.getTheme) ? window.BentoTheme.getTheme() : (ST.theme || "gradients");
+        el.innerHTML = ICONS.look + "<span>" + esc(curTheme === "koi" ? "Koi Pond" : "Gradients") + "</span>";
       } else if (q === "soundscape") {
         var curSound = window.Soundscape ? window.Soundscape.current() : "off";
         var isPlaying = curSound !== "off";
@@ -1630,17 +1646,30 @@
     var m = minutesLeft();
     menuI = m ? SLEEP_CHOICES.length - 1 : 1;   // a timer is running: start on Off; otherwise 30 min
     zone = "menu";
-    var menu = $("sleep-menu"), btn = $("q-sleep");
+    var menu = $("sleep-menu"), btn = (BENTO ? $("baction-sleep") : null) || $("q-sleep");
     menu.classList.add("on");
     renderMenu();
     if (btn) {
       var rtl = (document.documentElement.dir === "rtl" || document.documentElement.getAttribute("dir") === "rtl");
-      if (rtl) {
-        menu.style.right = "auto";
-        menu.style.left = Math.max(0, btn.getBoundingClientRect().left - $("quick").getBoundingClientRect().left) + "px";
+      if (BENTO) {
+        var r = btn.getBoundingClientRect();
+        menu.style.position = "fixed";
+        menu.style.top = (r.bottom + 8) + "px";
+        if (rtl) {
+          menu.style.right = "auto";
+          menu.style.left = r.left + "px";
+        } else {
+          menu.style.left = "auto";
+          menu.style.right = (window.innerWidth - r.right) + "px";
+        }
       } else {
-        menu.style.left = "auto";
-        menu.style.right = Math.max(0, $("quick").getBoundingClientRect().right - btn.getBoundingClientRect().right) + "px";
+        if (rtl) {
+          menu.style.right = "auto";
+          menu.style.left = Math.max(0, btn.getBoundingClientRect().left - $("quick").getBoundingClientRect().left) + "px";
+        } else {
+          menu.style.left = "auto";
+          menu.style.right = Math.max(0, $("quick").getBoundingClientRect().right - btn.getBoundingClientRect().right) + "px";
+        }
       }
     }
   }
@@ -1649,7 +1678,12 @@
     menu.classList.remove("on");
     menu.style.left = "";
     menu.style.right = "";
-    zone = "quick";
+    if (BENTO) {
+      zone = "bactions";
+      paintFocus();
+    } else {
+      zone = "quick";
+    }
   }
   function setSleep(minutes) {
     closeMenu();
@@ -1677,20 +1711,44 @@
       .catch(function (e) { note(tBridge(e.key, e.vars, e.message)); })
       .then(function () { picBusy = false; renderQuick(); });
   }
-  // The look is kept on this TV; the page starts again in the other look.
+  // The look / theme is kept on this TV.
   function toggleLook() {
-    if (THEME === "bento") ST.look = "night";
-    else if (THEME === "night") ST.look = "oled";
-    else if (THEME === "oled") ST.look = "classic";
-    else ST.look = "bento";
-    keep("tvhome.look", ST.look);
-    saveSettings();
-    restart();
+    var active = (window.BentoTheme && window.BentoTheme.getTheme) ? window.BentoTheme.getTheme() : (ST.theme || "gradients");
+    var nxt = (active === "koi" || active === "fish") ? "gradients" : "koi";
+    ST.theme = nxt;
+    keep("tvhome.theme", nxt);
+    saveSettings(true);
+    if (window.BentoTheme && window.BentoTheme.setTheme) {
+      window.BentoTheme.setTheme(nxt);
+    }
+    renderQuick();
+    if (typeof note === "function") note("Theme: " + (nxt === "koi" ? "Koi Pond" : "Gradients"));
   }
   // Start the page again, so a new look or new settings take effect everywhere at once.
-  // A location.replace to the very same address can be dropped by the launcher's WebView, so
-  // reload when nothing in the address changes.
+  // Rate-limited and loop-guarded to prevent infinite reload loops.
+  var lastRestartTime = 0;
   function restart() {
+    try {
+      var count = parseInt(sessionStorage.getItem("tvhome.reloads") || "0", 10);
+      var last = parseInt(sessionStorage.getItem("tvhome.last_reload") || "0", 10);
+      var now = Date.now();
+      if (now - last < 4000) {
+        count++;
+        if (count > 2) {
+          console.warn("Suppressing rapid reload loop");
+          return;
+        }
+      } else {
+        count = 1;
+      }
+      sessionStorage.setItem("tvhome.reloads", String(count));
+      sessionStorage.setItem("tvhome.last_reload", String(now));
+    } catch (e) {}
+
+    var nowTime = Date.now();
+    if (nowTime - lastRestartTime < 8000) return;
+    lastRestartTime = nowTime;
+
     var to = location.href.replace(/([?&])theme=[a-z]+&?/, "$1").replace(/[?&]$/, "");
     if (to === location.href) location.reload();
     else location.replace(to);
@@ -1720,6 +1778,8 @@
     }
     sceneVideos(!screenOffActive);
     resetIdlePhoto();
+    if (screenOffActive) { setBentoAmbient(false); clearTimeout(bentoAmbientTimer); bentoAmbientTimer = null; }
+    else resetBentoAmbient();
   }
   // Smart Idle & OLED-safe Ambient Clock
   var lastSmartActivityAt = Date.now();
@@ -1768,6 +1828,8 @@
     } else if (ov) {
       ov.classList.remove("active");
     }
+    if (idleAmbientActive) { setBentoAmbient(false); clearTimeout(bentoAmbientTimer); bentoAmbientTimer = null; }
+    else resetBentoAmbient();
     sceneVideos(!idleAmbientActive);   // no clip decoding behind the ambient clock
   }
   function checkSmartIdle() {
@@ -1815,9 +1877,12 @@
   }
   function openInputMenu(list) {
     inItems = list.map(function (x) {
+      var dev = (x.devices || []).join(", ");
+      var isPs = /playstation|ps[45]/i.test(dev + " " + (x.label || ""));
       var kind = x.type === "hdmi" ? "HDMI" : t("input");
-      var sub = (x.devices || []).join(", ");
-      return { act: "input", id: x.id, icon: ICONS.input, label: x.label || kind, sub: sub };
+      var label = isPs ? (/ps4/i.test(dev) ? "PS4" : "PS5") : (x.label || kind);
+      var sub = isPs ? (x.label || kind) : dev;
+      return { act: "input", id: x.id, icon: isPs ? ICONS.ps5 : ICONS.input, label: label, sub: sub };
     });
     if ((TV && TV.openSettingsScreen) || ON_TV || window.MOCK_INPUTS) {
       inItems.push({ act: "bluetooth", icon: ICONS.bluetooth, label: t("bluetooth"), sub: t("bt_sub") });
@@ -2021,6 +2086,7 @@
     var was = kidsOn();
     window.KidsMode.sync(p);
     if (kidsOn() && !was) kidsCover();
+    if (kidsOn()) { setBentoAmbient(false); clearTimeout(bentoAmbientTimer); bentoAmbientTimer = null; }
   }
   // going into kids mode: whatever was open here closes first, so nothing is left behind the shelf
   function kidsCover() {
@@ -2099,13 +2165,7 @@
     // nobody has anything on the go: no empty box, the photo has the space (unless Now playing
     // is up at night). The people switcher stays: with nothing yet (Netflix tells Android nothing on
     // some TVs, issue #23) it is the only way to say who is watching before anything is played.
-    $("shelf-section").classList.toggle("empty", !BENTO && !anyone && !(NIGHT && npVisible()) && !CARDS.length);
-    if (BENTO && !data.shows.length) {
-      data.shows = [
-        { id: "sample1", title: "Yellowstone", season: 5, episode: 8, progress: 0.65, backdrop: "backgrounds/water.jpg", app: { name: "Paramount+", package: "com.cbs.app" } },
-        { id: "sample2", title: "Severance", season: 2, episode: 1, progress: 0.35, backdrop: "backgrounds/fog.jpg", app: { name: "Apple TV", package: "com.apple.atve.androidtv.appletv" } }
-      ];
-    }
+    $("shelf-section").classList.toggle("empty", !anyone && !(NIGHT && npVisible()) && !CARDS.length);
     // custom cards keep the row (and its heading) even with Keep watching switched off
     document.documentElement.classList.toggle("kw-off", !KW_ON && !CARDS.length);
     $("shelf-title").textContent = t(data.shows.length || !CARDS.length ? "keep_watching" : "custom_cards");
@@ -2118,14 +2178,44 @@
       addCards(track);
       return;
     }
-    if (NIGHT || BENTO) {
+    if (BENTO) {
+      track.innerHTML = data.shows.map(function (it, idx) {
+        var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package;
+        var ep = it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
+        var appName = it.app ? it.app.name : "";
+        if (appName && appName === appName.toUpperCase() && appName.length > 2) {
+          appName = appName.charAt(0).toUpperCase() + appName.slice(1).toLowerCase();
+        }
+        return '<div class="tile ncard' + (it.progress ? ' has-progress' : ' no-progress') + '" data-idx="' + idx + '">' +
+          (art ? '<img class="thumb-ambient" src="' + esc(art) + '" alt="" aria-hidden="true" decoding="async">' : "") +
+          (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async">' : '<span class="thumb none"></span>') +
+          '<div class="card-overlay"></div>' +
+          (appName ? '<div class="nap">' + esc(appName) + '</div>' : "") +
+          '<div class="t"><b>' + esc(it.title) + '</b>' +
+          (ep ? '<i>' + esc(ep) + '</i>' : '') +
+          (it.progress ? '<span class="nbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : '') +
+          '</div></div>';
+      }).join("");
+      shelfEls = Array.prototype.slice.call(track.children);
+      data.shows.forEach(function (it, idx) {
+        var el = shelfEls[idx];
+        if (!el) return;
+        var art = slim(it.backdrop || it.poster);
+        extractPrimaryColor(art, it.title, function (col) {
+          el.style.setProperty("--card-color", col);
+        });
+      });
+      addCards(track);
+      return;
+    }
+    if (NIGHT) {
       // lock screen notifications: glass cards, three in view, the row slides past the third
       track.innerHTML = data.shows.map(function (it) {
         var art = slim(it.backdrop || it.poster), pkg = it.app && it.app.package;
         var ep = it.season && it.episode ? "S" + it.season + " E" + it.episode : (it.episode_title || "");
-        return '<div class="tile ncard">' +
+        return '<div class="tile ncard' + (it.progress ? ' has-progress' : ' no-progress') + '">' +
           (art ? '<img class="thumb" src="' + esc(art) + '" alt="" decoding="async">' : '<span class="thumb none"></span>') +
-          '<div class="t"><div class="nap">' + (pkg && iconUrl(pkg) ? '<img src="' + esc(iconUrl(pkg)) + '" alt="" onerror="this.remove()">' : "") +
+          '<div class="t"><div class="nap">' +
           esc(it.app ? it.app.name : "") + "</div><b>" + esc(it.title) + "</b>" + (ep ? "<i>" + esc(ep) + "</i>" : "") +
           (it.progress ? '<span class="nbar"><i style="width:' + Math.round(it.progress * 100) + '%"></i></span>' : "") + "</div></div>";
       }).join("");
@@ -2169,7 +2259,29 @@
         parent.appendChild(n);
         return n;
       };
-      if (NIGHT || BENTO) {
+      if (BENTO) {
+        el.className = "tile ncard ccard no-progress";
+        if (img) {
+          var amb = img.cloneNode(true);
+          amb.className = "thumb-ambient";
+          amb.setAttribute("aria-hidden", "true");
+          el.appendChild(amb);
+          img.className = "thumb";
+          el.appendChild(img);
+        }
+        var overlay = document.createElement("div");
+        overlay.className = "card-overlay";
+        el.appendChild(overlay);
+        if (c.subtitle) add(el, "div", "nap", c.subtitle);
+        var tx = document.createElement("div");
+        tx.className = "t";
+        add(tx, "b", "", c.title);
+        if (c.value) add(tx, "i", "", c.value);
+        el.appendChild(tx);
+        extractPrimaryColor(c.image, c.title, function (col) {
+          el.style.setProperty("--card-color", col);
+        });
+      } else if (NIGHT) {
         el.className = "tile ncard ccard";
         if (img) { img.className = "thumb"; el.appendChild(img); }
         var tx = document.createElement("div");
@@ -2193,6 +2305,7 @@
       track.appendChild(el);
       shelfEls.push(el);
     });
+    updateShelfOverflow();
   }
   function openCard(c) {
     if (!c || (!c.app && !c.url)) return;
@@ -2305,11 +2418,7 @@
   function gridList() {
     if (BENTO) {
       var arr = arrangeItems();
-      var first7 = arr.items.slice(0, 7);
-      if (arr.items.length > 7 && !STANDALONE) {
-        first7.push(moreItem());
-      }
-      return first7;
+      return arr.items.slice();
     }
     if (NIGHT) return dockList();
     var apps = shownApps().filter(function (a) { return a.package !== SETTINGS_PKG; });
@@ -2427,9 +2536,14 @@
   var amI = 0, amItems = [], amApp = null;
   function openAppMenu(a) {
     amApp = a; amI = 0;
-    amItems = [{ act: "move", label: t("ctx_move") }, { act: "hide", label: t("ctx_hide") }];
+    amItems = [
+      { act: "open", label: t("ctx_open") || "Open" },
+      { act: "move", label: t("ctx_move") || "Move" },
+      { act: "hide", label: t("ctx_hide_dock") || "Hide from dock" }
+    ];
     if (TV && TV.uninstall) amItems.push({ act: "uninstall", label: t("ctx_uninstall") });
     if (TV && TV.appInfo) amItems.push({ act: "info", label: t("ctx_info") });
+    amItems.push({ act: "cancel", label: t("cancel") || "Cancel" });
     zone = "appmenu";
     renderAppMenu();
   }
@@ -2454,10 +2568,20 @@
     hintFlash = "";
     if (zone === "appmenu") zone = "grid";
   }
+  function launchApp(a) {
+    if (!a) return;
+    saveFocusNow();
+    opened(a.package);
+    if (TV && TV.launch(a.package)) return;
+    api("POST", "/api/launch", { app: a.id || a.package }).catch(function (e) {
+      status(tBridge(e.key, e.vars, e.message));
+    });
+  }
   function doAppMenu() {
     var it = amItems[amI], a = amApp;
     closeAppMenu();
-    if (!it || !a) { paintFocus(); return; }
+    if (!it || !a || it.act === "cancel") { paintFocus(); return; }
+    if (it.act === "open") { launchApp(a); return; }
     if (it.act === "move") { startMove(); return; }
     if (it.act === "hide") {
       materialise();
@@ -2476,16 +2600,41 @@
     paintFocus();
   }
 
-  // ---------------- hold-OK shelf menu (Watch Next dismissal) ----------------
+  // ---------------- hold-OK shelf menu (Watch Next dismissal & service removal) ----------------
   var smI = 0, smItems = [], smShow = null;
+
+  function canRemoveService(it) {
+    if (!it) return false;
+    var pkg = (it.app && it.app.package) || it.package || "";
+    var svc = it.service || (it.app && it.app.id) || "";
+    var name = (it.app && it.app.name) || "";
+    return !!(pkg || svc || name);
+  }
+
+  function getServiceName(it) {
+    if (!it) return "";
+    if (it.app && it.app.name) return it.app.name;
+    if (it.service) return it.service.charAt(0).toUpperCase() + it.service.slice(1);
+    var pkg = (it.app && it.app.package) || it.package || "";
+    if (pkg) return nameOf(pkg) || pkg;
+    return "";
+  }
+
   function openShelfMenu() {
     var it = data.shows[s];
     if (!it) return false;
     smShow = it; smI = 0;
     smItems = [
-      { act: "dismiss", label: t("ctx_remove_shelf") || "Remove from Keep watching" },
-      { act: "cancel", label: t("cancel") || "Cancel" }
+      { act: "dismiss", label: t("ctx_hide_show") || "Hide from Continue watching" }
     ];
+    if (canRemoveService(it)) {
+      var svcName = getServiceName(it);
+      var label = svcName
+        ? (t("ctx_remove_service", { service: svcName }) || ("Remove " + svcName + " from Continue watching"))
+        : (t("ctx_remove_service_generic") || "Remove streaming service from Continue watching");
+      smItems.push({ act: "remove_service", label: label });
+    }
+    smItems.push({ act: "cancel", label: t("cancel") || "Cancel" });
     zone = "shelfmenu";
     renderShelfMenu();
     return true;
@@ -2515,6 +2664,8 @@
     if (!it || !show || it.act === "cancel") { paintFocus(); return; }
     if (it.act === "dismiss") {
       dismissShow(show);
+    } else if (it.act === "remove_service") {
+      removeShelfService(show);
     }
   }
   function dismissShow(it) {
@@ -2564,6 +2715,61 @@
       finishRemoval();
     }
   }
+  function removeShelfService(it) {
+    var pkg = (it.app && it.app.package) || it.package || "";
+    var svc = (it.service || (it.app && it.app.id) || "").toLowerCase();
+    var svcName = getServiceName(it);
+
+    var dismissedSvc = kept("tvhome.dismissed_services") || [];
+    if (pkg && dismissedSvc.indexOf(pkg) < 0) dismissedSvc.push(pkg);
+    if (svc && dismissedSvc.indexOf(svc) < 0) dismissedSvc.push(svc);
+    keep("tvhome.dismissed_services", dismissedSvc);
+
+    if (pkg) {
+      var sk = Array.isArray(ST.skip_watch_next) ? ST.skip_watch_next.slice() : [];
+      if (sk.indexOf(pkg) < 0) {
+        sk.push(pkg);
+        ST.skip_watch_next = sk;
+        saveSettings();
+      }
+    }
+
+    var card = shelfEls[s];
+    var finishRemoval = function () {
+      PEOPLE.forEach(function (p) {
+        if (data.showsBy[p.id]) {
+          data.showsBy[p.id] = data.showsBy[p.id].filter(function (showItem) {
+            var sPkg = (showItem.app && showItem.app.package) || showItem.package || "";
+            var sSvc = (showItem.service || (showItem.app && showItem.app.id) || "").toLowerCase();
+            var sName = (showItem.app && showItem.app.name) || "";
+            if (pkg && sPkg === pkg) return false;
+            if (svc && sSvc === svc) return false;
+            if (svcName && sName && sName.toLowerCase() === svcName.toLowerCase()) return false;
+            return true;
+          });
+        }
+      });
+      data.shows = (data.showsBy[who] || []).slice(0, KEEP_MAX);
+      renderShelf();
+      if (!shelfEls.length) {
+        $("shelf-section").classList.add("empty");
+        zone = "grid";
+        g = 0;
+      } else {
+        s = Math.max(0, Math.min(s, shelfEls.length - 1));
+        zone = "shelf";
+      }
+      paintFocus();
+      status(t("removed") || "Removed");
+    };
+
+    if (card) {
+      card.classList.add("collapsing");
+      setTimeout(finishRemoval, 200);
+    } else {
+      finishRemoval();
+    }
+  }
 
   // Pick an app up to move it (the old hold-OK behaviour), reached from the menu's "Move".
   function startMove() {
@@ -2572,7 +2778,7 @@
     var arr = arrangeItems();
     var idx = arr.items.map(function (it) { return it.package; }).indexOf(a.package);
     if (idx < 0) return false;
-    if (!expanded) {
+    if (!expanded || (typeof BENTO !== "undefined" && BENTO)) {
       materialise();
       lift = { pkg: a.package };
       hintFlash = "";
@@ -2598,10 +2804,79 @@
   }
   function moveLift(dx, dy) {
     var o = data.order, i = o.packages.indexOf(lift.pkg);
+    var isBento = typeof BENTO !== "undefined" && BENTO;
+    var maxPos = isBento ? gridItems.length : o.line;
     if (dx) {
       var j = i + dx;
-      if (j >= 0 && j < o.line) { o.packages[i] = o.packages[j]; o.packages[j] = lift.pkg; g = j; }
-    } else if (dy > 0) {   // behind More apps: first in line there
+      if (j >= 0 && j < maxPos && j !== i) {
+        var elI = gridEls && gridEls[i];
+        var elJ = gridEls && gridEls[j];
+        var grid = typeof $ === "function" ? $("grid") : null;
+        if (grid && elI && elJ && elI.getBoundingClientRect && elJ.getBoundingClientRect) {
+          var rectI = elI.getBoundingClientRect();
+          var rectJ = elJ.getBoundingClientRect();
+
+          o.packages[i] = o.packages[j];
+          o.packages[j] = lift.pkg;
+          g = j;
+
+          if (j > i) {
+            grid.insertBefore(elI, elJ.nextSibling);
+          } else {
+            grid.insertBefore(elI, elJ);
+          }
+
+          gridEls[i] = elJ;
+          gridEls[j] = elI;
+          if (gridItems) {
+            var tmpItem = gridItems[i];
+            gridItems[i] = gridItems[j];
+            gridItems[j] = tmpItem;
+          }
+
+          if (isBento) scrollGrid();
+          paintFocus();
+
+          var newRectI = elI.getBoundingClientRect();
+          var newRectJ = elJ.getBoundingClientRect();
+          var deltaXI = rectI.left - newRectI.left;
+          var deltaXJ = rectJ.left - newRectJ.left;
+
+          if (elI.style && elI.style.setProperty) {
+            elI.style.setProperty("transition", "none", "important");
+            elI.style.setProperty("transform", "translate(" + deltaXI + "px, -16px)", "important");
+            void elI.offsetWidth;
+            elI.style.setProperty("transition", "transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)", "important");
+            elI.style.setProperty("transform", "translateY(-16px)", "important");
+          }
+
+          if (elJ.style && elJ.style.setProperty) {
+            elJ.style.setProperty("transition", "none", "important");
+            elJ.style.setProperty("transform", "translateX(" + deltaXJ + "px)", "important");
+            void elJ.offsetWidth;
+            elJ.style.setProperty("transition", "transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)", "important");
+            elJ.style.setProperty("transform", "none", "important");
+
+            clearTimeout(elJ._animReset);
+            elJ._animReset = setTimeout(function () {
+              if (elJ.style && elJ.style.removeProperty) {
+                elJ.style.removeProperty("transition");
+                elJ.style.removeProperty("transform");
+              }
+            }, 240);
+          }
+          return;
+        }
+
+        o.packages[i] = o.packages[j];
+        o.packages[j] = lift.pkg;
+        g = j;
+        renderGrid();
+        paintFocus();
+        return;
+      }
+      return;
+    } else if (dy > 0 && !isBento) {   // behind More apps: first in line there
       var name = nameOf(lift.pkg);
       o.packages.splice(i, 1);
       o.packages.splice(o.line - 1, 0, lift.pkg);
@@ -2611,6 +2886,7 @@
       renderGrid();
       g = Math.min(i, gridEls.length - 1);
       flash(t("moved_more", { name: name }));
+      return;
     }
     renderGrid();
     paintFocus();
@@ -2654,7 +2930,9 @@
     if (!isNew(pkg)) return;
     newApps = newApps.filter(function (p) { return p !== pkg; });
     keep("tvhome.apps.new", newApps);
-    renderGrid();
+    var el = $("grid") ? $("grid").querySelector('[data-pkg="' + pkg + '"]') : null;
+    var dot = el ? el.querySelector(".dot") : null;
+    if (dot) dot.remove();
   }
 
   // An input tile: its own picture (home.inputs[].image, a file in the app such as
@@ -2668,6 +2946,22 @@
     return '<div class="face tool input-ic ic-' + esc(it.icon || "hdmi") + '">' + drawn + "</div>";
   }
 
+  function appFallbackIcon(pkg, name) {
+    var p = (pkg || "").toLowerCase(), n = (name || "").toLowerCase();
+    if (p.indexOf("setting") >= 0 || n.indexOf("setting") >= 0) return ICONS.gear;
+    if (p.indexOf("vending") >= 0 || p.indexOf("store") >= 0 || n.indexOf("store") >= 0) return ICONS.store;
+    if (p.indexOf("music") >= 0 || n.indexOf("music") >= 0) return ICONS.note;
+    if (p.indexOf("tv") >= 0 || n.indexOf("tv") >= 0) return ICONS.screen;
+    return ICONS.apps;
+  }
+  window.appFallbackIcon = appFallbackIcon;
+
+  function moveChevrons(it) {
+    if (!lift || it.package !== lift.pkg) return "";
+    return '<span class="move-chevron left" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+           '<span class="move-chevron right" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  }
+
   function dockHTML(it) {
     var face;
     if (it.kind === "screen") face = '<div class="face tool">' + ICONS.screen + "</div>";
@@ -2676,14 +2970,22 @@
     else if (it.kind === "gear") face = '<div class="face tool">' + ICONS.gear + "</div>";
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
-    else if (iconUrl(it.package)) face = '<div class="face"><img src="' + esc(iconUrl(it.package)) + '" alt="" decoding="async" onerror="this.parentNode.className=\'face word\';this.parentNode.textContent=this.getAttribute(\'data-name\')" data-name="' + esc(it.name) + '"></div>';
-    else face = '<div class="face word">' + esc(it.name) + "</div>";
-    var cls = "tile app dock-ic" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "") + (lift && it.package === lift.pkg ? " lifted" : "");
-    return '<div class="' + cls + '">' + face + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
+    else if (iconUrl(it.package)) {
+      var isIcon = it.hasBanner === false;
+      face = '<div class="face' + (isIcon ? ' icon' : '') + '"><img src="' + esc(iconUrl(it.package)) + '" alt="" decoding="async" data-pkg="' + esc(it.package || '') + '" data-name="' + esc(it.name || '') + '" onerror="this.parentNode.className=\'face no-icon\';this.parentNode.innerHTML=appFallbackIcon(this.getAttribute(\'data-pkg\'),this.getAttribute(\'data-name\'))"></div>';
+    } else {
+      face = '<div class="face no-icon">' + appFallbackIcon(it.package, it.name) + '</div>';
+    }
+    var reflect = BENTO ? ('<div class="face-reflect" aria-hidden="true">' + face + '</div>') : '';
+    var isLifted = lift && it.package === lift.pkg;
+    var cls = "tile app dock-ic" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "") + (isLifted ? " lifted" : "");
+    var overlay = '<div class="move-overlay" aria-hidden="true"></div>';
+    var pkgAttr = ' data-pkg="' + esc(it.package || it.id || it.name || "") + '"';
+    return '<div class="' + cls + '"' + pkgAttr + '>' + moveChevrons(it) + face + overlay + reflect + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
   }
 
   function appHTML(it) {
-    if (NIGHT) return dockHTML(it);
+    if (NIGHT || BENTO) return dockHTML(it);
     var face;
     if (it.kind === "screen") face = '<div class="face tool">' + ICONS.screen + "</div>";
     else if (it.kind === "input") face = inputFace(it);
@@ -2692,10 +2994,16 @@
     else if (it.kind === "devmode") face = '<div class="face tool">' + ICONS.devmode + "</div>";
     else if (it.kind === "smart") face = '<div class="face tool">' + window.smartHome.icon + "</div>";
     else if (it.banner) face = '<div class="face"><img src="' + esc(it.banner) + '" alt="" decoding="async"></div>';
-    else if (iconUrl(it.package)) face = '<div class="face icon" style="background:' + esc(it.colour || "#2a2a30") + '"><img src="' + esc(iconUrl(it.package)) + '" alt=""></div>';
-    else face = '<div class="face word" style="background:' + esc(it.colour || "#2a2a30") + '">' + esc(it.name) + "</div>";
-    var cls = "tile app" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "");
-    return '<div class="' + cls + '">' + face + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
+    else if (iconUrl(it.package)) {
+      face = '<div class="face icon"><img src="' + esc(iconUrl(it.package)) + '" alt="" data-pkg="' + esc(it.package || '') + '" data-name="' + esc(it.name || '') + '" onerror="this.parentNode.className=\'face no-icon\';this.parentNode.innerHTML=appFallbackIcon(this.getAttribute(\'data-pkg\'),this.getAttribute(\'data-name\'))"></div>';
+    } else {
+      face = '<div class="face no-icon">' + appFallbackIcon(it.package, it.name) + '</div>';
+    }
+    var isLifted = lift && it.package === lift.pkg;
+    var cls = "tile app" + (it.kind === "input" ? " input-ic ic-" + esc(it.icon || "hdmi") : "") + (isLifted ? " lifted" : "");
+    var overlay = '<div class="move-overlay" aria-hidden="true"></div>';
+    var pkgAttr = ' data-pkg="' + esc(it.package || it.id || it.name || "") + '"';
+    return '<div class="' + cls + '"' + pkgAttr + '>' + moveChevrons(it) + face + overlay + dotHTML(it) + '<div class="label">' + esc(it.name) + "</div></div>";
   }
   // The small blue dot: an app not opened yet, or (on the gear tile) a new couch-tv release.
   function dotHTML(it) {
@@ -2711,16 +3019,23 @@
     if (BENTO) {
       GRID_COLS = gridItems.length;
       $("grid").style.display = "flex";
-      $("grid").style.gap = "12px";
-      $("grid").style.width = "auto";
+      $("grid").style.gap = "";
+      $("grid").style.width = "";
       $("grid").style.gridTemplateColumns = "";
     } else if (NIGHT) {
+      $("grid").style.transform = "";
       // the dock is as wide as what is in it; More apps uses all twelve columns
       GRID_COLS = expanded ? 12 : Math.max(1, Math.min(12, gridItems.length));
       $("grid").style.gridTemplateColumns = "repeat(" + GRID_COLS + ", 7rem)";
+    } else {
+      $("grid").style.transform = "";
     }
     $("grid").innerHTML = gridItems.map(appHTML).join("");
     gridEls = Array.prototype.slice.call($("grid").children);
+    if (BENTO) {
+      scrollGrid();
+      if (window.BentoTheme && window.BentoTheme.renderInputs) window.BentoTheme.renderInputs();
+    }
     if (OLD_ENGINE) {
       // no grid: app.css wraps the tiles in a flex box. The Night dock is exactly as wide as GRID_COLS
       // tiles and their gaps (its padding too); Classic and OLED fill the width the grid would, as the
@@ -2758,16 +3073,50 @@
 
   // ---------------- focus ----------------
   function clearFocus() {
-    shelfEls.concat(gridEls, quickEls).forEach(function (el) { if (el) el.classList.remove("focus"); });
-    if (window.BentoTheme) window.BentoTheme.clearInputFocus();
-    $("people").classList.remove("focus");
-    Array.prototype.forEach.call($("people").children, function (el) { el.classList.remove("focus"); });
+    var prev = document.querySelectorAll(".focus");
+    for (var i = 0; i < prev.length; i++) prev[i].classList.remove("focus");
+    if (window.BentoTheme) {
+      window.BentoTheme.clearInputFocus();
+      window.BentoTheme.clearActionFocus();
+    }
   }
 
+  function updateShelfOverflow() {
+    if (!BENTO) return;
+    var track = $("shelf");
+    if (!track || !track.parentNode) return;
+    var rem = cachedRem;
+    var gap = rem * 1.5;
+    var pad = cachedContainerWidth * 0.032;
+    var step = (23 * rem) + gap;
+    var fit = Math.max(1, Math.floor((cachedContainerWidth - pad * 2 + gap) / step));
+    var overflowing = shelfEls.length > fit;
+    track.classList.toggle("overflowing", overflowing);
+    track.parentNode.classList.toggle("overflowing", overflowing);
+  }
+
+  var shelfFirst = 0;
   function scrollShelf() {
     var track = $("shelf");
     var el = shelfEls[s];
-    if (!el) { track.style.transform = ""; return; }
+    if (!el || !track || !track.parentNode) { if (track) track.style.transform = ""; return; }
+    if (BENTO) {
+      var rem = cachedRem;
+      var gap = rem * 1.5;
+      var pad = cachedContainerWidth * 0.032;
+      var step = (23 * rem) + gap;
+      var fit = Math.max(1, Math.floor((cachedContainerWidth - pad * 2 + gap) / step));
+      if (s >= shelfFirst + fit) {
+        shelfFirst = s - fit + 1;
+      } else if (s < shelfFirst) {
+        shelfFirst = s;
+      }
+      shelfFirst = Math.max(0, Math.min(shelfFirst, Math.max(0, shelfEls.length - fit)));
+      var rtl = document.documentElement.dir === "rtl";
+      var offset = shelfFirst * step;
+      track.style.transform = "translateX(" + (rtl ? offset : -offset) + "px)";
+      return;
+    }
     var step = el.offsetWidth + parseFloat(getComputedStyle(track).columnGap || 0);
     // how many cards fit: three glass cards on the Night look, about five posters on Classic
     var fit = Math.max(1, Math.floor((track.parentNode.clientWidth + step - el.offsetWidth) / step));
@@ -2776,6 +3125,60 @@
     first = Math.max(0, Math.min(first, shelfEls.length - fit));
     var rtl = document.documentElement.dir === "rtl";
     track.style.transform = "translateX(" + (rtl ? (first * step) : (-first * step)) + "px)";
+  }
+
+  var cachedRem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  var cachedContainerWidth = window.innerWidth;
+  window.addEventListener("resize", function () {
+    cachedRem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    cachedContainerWidth = window.innerWidth;
+    if (BENTO) {
+      updateShelfOverflow();
+      scrollShelf();
+      scrollGrid();
+    }
+  });
+
+  var gridFirst = 0;
+  function scrollGrid() {
+    if (!BENTO) return;
+    var track = $("grid");
+    var el = gridEls[g] || gridEls[0];
+    if (!el || !track || !track.parentNode) {
+      if (track) track.style.transform = "";
+      if (track && track.parentNode && track.parentNode.classList) track.parentNode.classList.remove("centered");
+      return;
+    }
+    if (!lift) {
+      for (var i = 0; i < gridEls.length; i++) {
+        if (gridEls[i]) gridEls[i].style.transform = "";
+      }
+    }
+    var parent = track.parentNode;
+    var containerWidth = parent.clientWidth || window.innerWidth;
+    var rem = cachedRem;
+    var gap = rem * 1;
+    var pad = rem * 3;
+    var step = (el.offsetWidth || (rem * 7)) + gap;
+    var fit = Math.max(1, Math.floor((containerWidth - pad * 2 + gap) / step));
+    var isLesser = gridEls.length < fit;
+    if (parent.classList) {
+      parent.classList.toggle("centered", isLesser);
+    }
+    if (isLesser) {
+      gridFirst = 0;
+      track.style.transform = "";
+      return;
+    }
+    if (g >= gridFirst + fit) {
+      gridFirst = g - fit + 1;
+    } else if (g < gridFirst) {
+      gridFirst = g;
+    }
+    gridFirst = Math.max(0, Math.min(gridFirst, Math.max(0, gridEls.length - fit)));
+    var rtl = document.documentElement.dir === "rtl";
+    var offset = gridFirst * step;
+    track.style.transform = "translateX(" + (rtl ? offset : -offset) + "px)";
   }
 
   function shelfOn() { return !$("shelf-section").classList.contains("empty"); }
@@ -2789,6 +3192,11 @@
     if (zone === "smart") { window.smartHome.paint(); return; }
     if (zone === "ambient") { renderAmbientMusic(); return; }
     clearFocus();
+    if (BENTO && zone === "bactions") {
+      if (window.BentoTheme) window.BentoTheme.focusAction(window.BentoTheme.getActionIdx());
+      hero(null);
+      return;
+    }
     if (BENTO && zone === "binputs") {
       if (window.BentoTheme) window.BentoTheme.focusInput(window.BentoTheme.getInputIdx());
       hero(null);
@@ -2796,7 +3204,12 @@
     }
     renderHint();
     if (npVisible()) renderNp();   // its buttons carry the focus only while zone is "np"
-    if (zone === "gear") { if (gridEls[g]) gridEls[g].classList.add("focus"); renderGear(); return; }
+    if (zone === "gear") {
+      if (BENTO && window.BentoTheme) window.BentoTheme.focusAction(window.BentoTheme.getActionIdx());
+      else if (gridEls[g]) gridEls[g].classList.add("focus");
+      renderGear();
+      return;
+    }
     if (zone === "appmenu") { if (gridEls[g]) gridEls[g].classList.add("focus"); renderAppMenu(); return; }
     if (zone === "shelfmenu") { if (shelfEls[s]) shelfEls[s].classList.add("focus"); renderShelfMenu(); return; }
     if (zone === "updask") { renderAsk(); return; }
@@ -2845,6 +3258,7 @@
       zone = "grid";
       g = Math.max(0, Math.min(g, gridEls.length - 1));
       if (gridEls[g]) gridEls[g].classList.add("focus");
+      if (BENTO) scrollGrid();
       hero(null);
       $("place").style.visibility = "";
       showPhoto();
@@ -2895,21 +3309,55 @@
     if (BENTO) {
       var inEls = window.BentoTheme ? window.BentoTheme.getInputs() : [];
       var curI = window.BentoTheme ? window.BentoTheme.getInputIdx() : 0;
+      var actEls = window.BentoTheme ? window.BentoTheme.getActions() : [];
+      var curA = window.BentoTheme ? window.BentoTheme.getActionIdx() : 0;
 
-      if (zone !== "shelf" && zone !== "binputs" && zone !== "grid") {
+      if (zone !== "shelf" && zone !== "binputs" && zone !== "grid" && zone !== "bactions") {
         zone = "grid";
+      }
+
+      if (zone === "bactions") {
+        if (dx) {
+          if (dx < 0 && curA === 0 && inEls.length) {
+            zone = "binputs";
+            if (window.BentoTheme) {
+              window.BentoTheme.clearActionFocus();
+              window.BentoTheme.focusInput(inEls.length - 1);
+            }
+          } else {
+            var nxtA = Math.max(0, Math.min(actEls.length - 1, curA + dx));
+            if (window.BentoTheme) window.BentoTheme.focusAction(nxtA);
+          }
+        } else if (dy > 0) {
+          if (shelfEls.length) {
+            zone = "shelf";
+            s = Math.max(0, Math.min(shelfEls.length - 1, s));
+            if (window.BentoTheme) window.BentoTheme.clearActionFocus();
+          } else if (gridEls.length) {
+            zone = "grid";
+            g = Math.max(0, Math.min(gridEls.length - 1, g));
+            if (window.BentoTheme) window.BentoTheme.clearActionFocus();
+          }
+        }
+        paintFocus();
+        return;
       }
 
       if (zone === "shelf") {
         if (dx) {
           s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
-        } else if (dy > 0) {
+        } else if (dy < 0) {
           if (inEls.length) {
             zone = "binputs";
-            if (window.BentoTheme) window.BentoTheme.focusInput(Math.min(s, inEls.length - 1));
-          } else if (gridEls.length) {
+            if (window.BentoTheme) window.BentoTheme.focusInput(Math.max(0, Math.min(inEls.length - 1, curI)));
+          } else if (actEls.length) {
+            zone = "bactions";
+            if (window.BentoTheme) window.BentoTheme.focusAction(Math.max(0, Math.min(actEls.length - 1, curA)));
+          }
+        } else if (dy > 0) {
+          if (gridEls.length) {
             zone = "grid";
-            g = Math.min(s, gridEls.length - 1);
+            g = Math.max(0, Math.min(gridEls.length - 1, g));
           }
         }
         paintFocus();
@@ -2918,18 +3366,24 @@
 
       if (zone === "binputs") {
         if (dx) {
-          var nxtI = Math.max(0, Math.min(inEls.length - 1, curI + dx));
-          if (window.BentoTheme) window.BentoTheme.focusInput(nxtI);
-        } else if (dy < 0) {
-          if (shelfEls.length) {
-            zone = "shelf";
-            s = Math.min(curI, shelfEls.length - 1);
-            if (window.BentoTheme) window.BentoTheme.clearInputFocus();
+          if (dx > 0 && curI === inEls.length - 1 && actEls.length) {
+            zone = "bactions";
+            if (window.BentoTheme) {
+              window.BentoTheme.clearInputFocus();
+              window.BentoTheme.focusAction(0);
+            }
+          } else {
+            var nxtI = Math.max(0, Math.min(inEls.length - 1, curI + dx));
+            if (window.BentoTheme) window.BentoTheme.focusInput(nxtI);
           }
         } else if (dy > 0) {
-          if (gridEls.length) {
+          if (shelfEls.length) {
+            zone = "shelf";
+            s = Math.max(0, Math.min(shelfEls.length - 1, s));
+            if (window.BentoTheme) window.BentoTheme.clearInputFocus();
+          } else if (gridEls.length) {
             zone = "grid";
-            g = Math.min(curI, gridEls.length - 1);
+            g = Math.max(0, Math.min(gridEls.length - 1, g));
             if (window.BentoTheme) window.BentoTheme.clearInputFocus();
           }
         }
@@ -2941,12 +3395,15 @@
         if (dx) {
           g = Math.max(0, Math.min(gridEls.length - 1, g + dx));
         } else if (dy < 0) {
-          if (inEls.length) {
-            zone = "binputs";
-            if (window.BentoTheme) window.BentoTheme.focusInput(Math.min(g, inEls.length - 1));
-          } else if (shelfEls.length) {
+          if (shelfEls.length) {
             zone = "shelf";
-            s = Math.min(g, shelfEls.length - 1);
+            s = Math.max(0, Math.min(shelfEls.length - 1, s));
+          } else if (inEls.length) {
+            zone = "binputs";
+            if (window.BentoTheme) window.BentoTheme.focusInput(Math.max(0, Math.min(inEls.length - 1, curI)));
+          } else if (actEls.length) {
+            zone = "bactions";
+            if (window.BentoTheme) window.BentoTheme.focusAction(Math.max(0, Math.min(actEls.length - 1, curA)));
           }
         }
         // dy > 0: do nothing in Bento (single row dock, no vertical jumping or extra scroll)
@@ -3012,21 +3469,6 @@
         pi = Math.max(0, Math.min(PEOPLE.length - 1, pi + dx));
       } else if (dy > 0) zone = NIGHT && npReach() ? "np" : cards.length ? "shelf" : "grid";
     } else if (zone === "shelf") {
-      if (BENTO) {
-        if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
-        else if (dy > 0) {
-          var inEls = window.BentoTheme ? window.BentoTheme.getInputs() : [];
-          if (inEls.length) {
-            zone = "binputs";
-            if (window.BentoTheme) window.BentoTheme.focusInput(0);
-          } else if (gridEls.length) {
-            zone = "grid";
-            g = 0;
-          }
-        }
-        paintFocus();
-        return;
-      }
       if (dx < 0 && s === 0 && NIGHT && npReach()) { zone = "np"; npI = Math.max(0, npButtons().length - 1); }
       else if (dx) s = Math.max(0, Math.min(shelfEls.length - 1, s + dx));
       else if (dy < 0) { if (peopleOn()) toPeople(); else if (!NIGHT && npReach()) zone = "np"; else if (hasQuick()) { zone = "quick"; qi = 0; } }
@@ -3042,19 +3484,6 @@
         var nx = g + dx;
         if (nx >= 0 && nx < gridEls.length && Math.floor(nx / GRID_COLS) === row) g = nx;
       } else if (dy < 0 && row === 0) {
-        if (BENTO) {
-          var inEls = window.BentoTheme ? window.BentoTheme.getInputs() : [];
-          if (inEls.length) {
-            zone = "binputs";
-            if (window.BentoTheme) window.BentoTheme.focusInput(0);
-            paintFocus();
-            return;
-          } else if (cards.length) {
-            zone = "shelf";
-            paintFocus();
-            return;
-          }
-        }
         if (cards.length) zone = "shelf";
         else if (npReach()) {
           if (AMBIENT_MUSIC && music) {
@@ -3091,6 +3520,8 @@
     s = 0; g = 0;
     if (ambientOpen && AMBIENT_MUSIC && npVisible()) {
       zone = "ambient";   // the music screen is up: the remote stays on it
+    } else if (BENTO) {
+      zone = shelfEls.length ? "shelf" : "grid";
     } else if (START_FOCUS === "apps") {
       zone = "grid";
     } else if (START_FOCUS === "people") {
@@ -3128,14 +3559,14 @@
   }
   function saveFocusSoon() { if (!focusSaveTimer) focusSaveTimer = setTimeout(saveFocusNow, 500); }
   function forgetFocus() { clearTimeout(focusSaveTimer); focusSaveTimer = 0; try { localStorage.removeItem(FOCUS_KEY); } catch (e) {} }
-  // First draw of a fresh page only: true when the last focus was put back.
-  function restoreFocus() {
-    if (focusRestored) return false;
-    focusRestored = true;
+  // First draw of a fresh page or resume: true when the last focus was put back.
+  function restoreFocus(force) {
+    if (focusRestored && !force) return false;
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(FOCUS_KEY) || "null"); } catch (e) {}
     var f = pickFocus(saved, Date.now(), shelfEls.length, gridItems.map(gridKey));
     if (!f) return false;
+    focusRestored = true;
     zone = f.zone; s = f.s; g = f.g;
     return true;
   }
@@ -3176,6 +3607,7 @@
     dockBack = null;
     startFocus();
     paintFocus();
+    resetBentoAmbient();
   }
 
   // ---------------- actions ----------------
@@ -3192,13 +3624,14 @@
       return true;
     }
     if (zone === "shelf") return openShelfMenu();
-    if (zone === "grid" && NIGHT) return holdApp();
+    if (zone === "grid") return holdApp();
     return false;
   }
 
   function activate() {
     touched = true;
     if (zone === "settings") { setActivate(); return; }
+    if (BENTO && zone === "bactions") { if (window.BentoTheme) window.BentoTheme.activateAction(window.BentoTheme.getActionIdx()); return; }
     if (BENTO && zone === "binputs") { if (window.BentoTheme) window.BentoTheme.activateInput(window.BentoTheme.getInputIdx()); return; }
     if (zone === "smart") { window.smartHome.ok(); return; }
     if (zone === "gear") { if (gi === 0) openSettings(); else openTvSettings(); return; }
@@ -3226,6 +3659,7 @@
       return;
     }
     if (zone === "shelf") {
+      saveFocusNow();
       if (cardAt(s)) { openCard(cardAt(s)); return; }
       var it = data.shows[s];
       if (!it) return;
@@ -3272,6 +3706,7 @@
         .then(function () { el.classList.remove("busy"); });
       return;
     }
+    saveFocusNow();
     opened(a.package);
     if (TV && TV.launch(a.package)) return;
     api("POST", "/api/launch", { app: a.id || a.package }).catch(function (e) { status(tBridge(e.key, e.vars, e.message)); });
@@ -3304,18 +3739,31 @@
     }).join("");
     pop.classList.add("on");
     document.documentElement.classList.add("gearing");
-    // above the gear tile, kept inside the screen's safe area
-    var el = gridEls[g], rem = innerWidth / 120;
+    Array.prototype.slice.call(pop.querySelectorAll(".grow")).forEach(function (el, idx) {
+      el.addEventListener("click", function (e) {
+        e.stopPropagation();
+        gi = idx;
+        if (gi === 0) openSettings();
+        else openTvSettings();
+      });
+    });
+    // above the gear tile, or below the top action button in Bento mode, kept inside the screen's safe area
+    var baction = BENTO && document.getElementById("baction-settings");
+    var el = baction || gridEls[g], rem = innerWidth / 120;
     if (el) {
       var b = el.getBoundingClientRect(), w = pop.offsetWidth;
       pop.style.left = Math.max(5 * rem, Math.min(innerWidth - w - 5 * rem, b.left + b.width / 2 - w / 2)) + "px";
-      pop.style.top = Math.max(3.75 * rem, b.top - pop.offsetHeight - 2.25 * rem) + "px";
+      if (baction) {
+        pop.style.top = Math.max(3.75 * rem, b.bottom + 1.25 * rem) + "px";
+      } else {
+        pop.style.top = Math.max(3.75 * rem, b.top - pop.offsetHeight - 2.25 * rem) + "px";
+      }
     }
   }
   function closeGear() {
     $("gear-pop").classList.remove("on");
     document.documentElement.classList.remove("gearing");
-    if (zone === "gear") zone = "grid";
+    if (zone === "gear") zone = BENTO ? "bactions" : "grid";
   }
   // Android's own settings: the Settings app where the TV has one, else the system settings screen.
   function openTvSettings() {
@@ -3335,8 +3783,8 @@
   // Saved on this TV (page storage and the launcher's own store, TVOS.keep) and, with a bridge,
   // also on the computer (/api/settings), so the phone and the TV agree.
   var ST_KEY = "tvhome.settings";
-  var SECS = [["language", "globe"], ["location", "pin"], ["weather", "cloud"], ["look", "look"],
-    ["apps", "apps"], ["people", "person"], ["quick", "bolt"], ["about", "info"]];
+  var SECS = [["look", "look"], ["apps", "apps"], ["language", "globe"], ["location", "pin"],
+    ["weather", "cloud"], ["people", "person"], ["quick", "bolt"], ["about", "info"]];
   var SET = { col: "secs", sec: 0, ri: 0, keyFocus: null, sub: null, lift: null, confirm: null, dirty: false, typing: null,
     msg: "", geo: { q: "", list: null, busy: false, err: false } };
   var REPO_URL = "github.com/Seagey/couch-tv";
@@ -3357,9 +3805,9 @@
       .then(function () { rec.pending = false; keep(ST_KEY, rec); }, function () {});
   }
   // Kept on this TV straight away; handed to the bridge a moment later (pending until it has it).
-  function saveSettings() {
+  function saveSettings(skipDirty) {
     var rec = keepSettings(true);
-    SET.dirty = true;
+    if (!skipDirty) SET.dirty = true;
     if (OFFLINE || data.bridge === false) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function () { pushSettings(rec); }, 400);
@@ -3372,6 +3820,7 @@
   }
   // On every refresh with the bridge: a change made here while the computer was off goes to the
   // bridge; otherwise the bridge's copy comes back (this TV's storage was cleared, say).
+  var initialSettingsSynced = false;
   function syncSettings() {
     return api("GET", "/api/settings").then(function (j) {
       var rec = kept(ST_KEY), remote = j.settings && typeof j.settings === "object" && !Array.isArray(j.settings) ? j.settings : null;
@@ -3380,10 +3829,14 @@
         if (Object.keys(ST).length) return pushSettings(keepSettings(true));
         return null;
       }
-      if (canon(remote) === canon(ST)) return null;
+      if (canon(remote) === canon(ST)) {
+        initialSettingsSynced = true;
+        return null;
+      }
       ST = remote;
       keepSettings(false);
-      if (zone !== "settings") restart();
+      if (initialSettingsSynced && zone !== "settings") restart();
+      initialSettingsSynced = true;
       return null;
     });
   }
@@ -3393,17 +3846,22 @@
     $("people-pop").setAttribute("aria-label", t("who_watching"));
     $("apps-section").setAttribute("aria-label", t("apps"));
     $("settings").setAttribute("aria-label", t("set_title"));
+    if ($("bento-ambient-hint-text")) $("bento-ambient-hint-text").textContent = t("bento_ambient_hint");
   }
 
   function openSettings() {
     closeGear();
     zone = "settings";
-    if (window.AmbientWeather) window.AmbientWeather.pause();
+    pauseVideo(true);
+    if (window.BentoTheme && window.BentoTheme.pause) window.BentoTheme.pause();
     SET.col = "secs"; SET.sec = 0; SET.ri = 0; SET.keyFocus = null; SET.sub = null; SET.lift = null; SET.confirm = null; SET.msg = "";
     clearFocus();
     $("settings").classList.add("on");
     document.documentElement.classList.add("setting");
     window.openSettings = openSettings;
+    window.openGear = openGear;
+    window.closeGear = closeGear;
+    window.openTvSettings = openTvSettings;
     window.openSleepMenu = openMenu;
     renderSettings();
   }
@@ -3413,13 +3871,32 @@
     if (SET.lift) dropRow();
     $("settings").classList.remove("on");
     document.documentElement.classList.remove("setting");
-    zone = "grid";
-    if (window.AmbientWeather) window.AmbientWeather.resume();
+    zone = BENTO ? "bactions" : "grid";
     if (SET.dirty) { SET.dirty = false; restart(); return; }
+    startVideo();
+    if (window.BentoTheme && window.BentoTheme.resume) window.BentoTheme.resume();
     paintFocus();
     resetIdlePhoto();
     refreshCards(true);
   }
+
+  window.openSettings = openSettings;
+  window.openGear = openGear;
+  window.closeGear = closeGear;
+  window.openTvSettings = openTvSettings;
+  window.openSleepMenu = openMenu;
+  window.openInputs = openInputs;
+  window.inputList = inputList;
+  window.resolveInputs = resolveInputs;
+  window.setBentoZone = function (z, idx) {
+    zone = z;
+    if (z === "bactions" && window.BentoTheme && idx !== undefined) {
+      window.BentoTheme.setActionIdx(idx);
+    } else if (z === "binputs" && window.BentoTheme && idx !== undefined) {
+      window.BentoTheme.setInputIdx(idx);
+    }
+    paintFocus();
+  };
 
   // ---- rows ----
   function rowsNow() { return SET.sub ? SET.sub.rows() : sectionRows(SECS[SET.sec][0]); }
@@ -3553,6 +4030,7 @@
   function choosePlace(p) {
     ST.place = { name: p.name, lat: p.lat, lon: p.lon, timezone: p.timezone };
     WXCFG = { lat: p.lat, lon: p.lon, place: p.name, timezone: p.timezone };
+    window.COUCH_WX_PLACE = p.name;
     saveSettings();
     SET.msg = t("loc_set", { place: p.name });
     data.weather = null;
@@ -3564,20 +4042,15 @@
     return [
       { kind: "toggle", key: "wx-show", label: t("wx_show"), value: WX_SHOW ? t("on") : t("off"), act: function () {
         WX_SHOW = !WX_SHOW; ST.wx_show = WX_SHOW; saveSettings();
+        window.COUCH_WX_SHOW = WX_SHOW;
         if (WX_SHOW) refreshWeather();
-        else updateAmbientWeather();
         clock();
-      } },
-      { kind: "toggle", key: "wx-ambient", label: t("wx_ambient"), sub: t("wx_ambient_sub"), value: WX_AMBIENT ? t("on") : t("off"), act: function () {
-        WX_AMBIENT = !WX_AMBIENT; ST.ambient_weather = WX_AMBIENT; saveSettings();
-        ambientSync();
-      } },
-      { kind: "toggle", key: "wx-sun-grade", label: t("wx_sun_grade"), sub: t("wx_sun_grade_sub"), value: WX_SUN_GRADE ? t("on") : t("off"), act: function () {
-        WX_SUN_GRADE = !WX_SUN_GRADE; ST.ambient_sun_grade = WX_SUN_GRADE; saveSettings();
-        ambientSync();
+        if (window.BentoTheme && window.BentoTheme.updateStage) window.BentoTheme.updateStage();
       } },
       { kind: "cycle", key: "wx-unit", label: t("wx_units"), value: WX_F ? "°F (Fahrenheit)" : "°C (Celsius)", act: function () {
         WX_F = !WX_F; ST.wx_unit = WX_F ? "f" : "c"; saveSettings(); clock();
+        window.COUCH_WX_F = WX_F;
+        if (window.BentoTheme && window.BentoTheme.updateStage) window.BentoTheme.updateStage();
       } },
       { kind: "cycle", key: "wx-every", label: t("wx_every"), value: t("every_min", { n: WX_EVERY }), act: function () {
         WX_EVERY = WX_EVERY === 15 ? 30 : WX_EVERY === 30 ? 60 : 15; ST.wx_every = WX_EVERY; saveSettings();
@@ -3590,53 +4063,46 @@
   // ---- look, scenes and the household's own photos ----
   var SECS_STEPS = [10, 15, 20, 30, 45, 60, 120];
   function lookRows() {
-    var look = lookSetting(), st = sceneState(), rows = [head(t("look_head"))];
-    ["bento", "night", "oled", "classic"].forEach(function (id) {
-      rows.push({ kind: "choice", key: "look:" + id, label: t("look_" + id), sub: t("look_" + id + "_sub"), checked: look === id,
-        act: function () { ST.look = id; keep("tvhome.look", id); saveSettings(); restart(); } });
+    var rows = [head(t("look_head"))];
+    var curTheme = (window.BentoTheme && window.BentoTheme.getTheme) ? window.BentoTheme.getTheme() : (ST.theme || HOME.theme || "gradients");
+    rows.push({
+      kind: "cycle",
+      key: "theme",
+      label: "Theme",
+      sub: "Background visual style",
+      value: curTheme === "koi" ? "Koi Pond" : "Gradients",
+      act: function () {
+        var active = (window.BentoTheme && window.BentoTheme.getTheme) ? window.BentoTheme.getTheme() : (ST.theme || "gradients");
+        var nxt = (active === "koi" || active === "fish") ? "gradients" : "koi";
+        ST.theme = nxt;
+        keep("tvhome.theme", nxt);
+        saveSettings(true);
+        if (window.BentoTheme && window.BentoTheme.setTheme) {
+          window.BentoTheme.setTheme(nxt);
+        }
+        renderQuick();
+        renderSettings();
+      }
     });
-    if (look === "classic") {
-      rows.push({ kind: "toggle", key: "keep-photo", label: t("keep_photo"), sub: t("keep_photo_sub"), value: KEEP_PHOTO ? t("on") : t("off"), act: function () {
-        KEEP_PHOTO = !KEEP_PHOTO; ST.keep_photo = KEEP_PHOTO;
-        if (KEEP_PHOTO) { var cl = classicPhotos(); ST.keep_photo_pick = photoKey(cl[photo % cl.length]); }
-        saveSettings(); showPhoto();
-      } });
-      if (KEEP_PHOTO) rows.push({ kind: "cycle", key: "keep-photo-pick", label: t("keep_photo_pick"), value: t("photo_n_of", { n: (photo % classicPhotos().length) + 1, total: classicPhotos().length }), act: function () {
-        var cl = classicPhotos(); photo = (photo + 1) % cl.length;
-        ST.keep_photo_pick = photoKey(cl[photo]); saveSettings(); showPhoto();
-      } });
-    }
-    rows.push(head(t("scenes_head")));
-    rows.push(info("photos-count-look", photoCountText()));
-    st.order.forEach(function (id) {
-      var sc = sceneById(id);
-      if (!sc) return;
-      var label = sc.own ? t("scene_photo", { n: sc.n }) : sc.mine ? sc.name || t("scene_mine", { n: sc.n }) : t("scene_" + id);
-      rows.push({ kind: "check", key: "scene:" + id, label: label,
-        thumb: sc.own ? sc.src : "backgrounds/" + sc.photo + ".jpg", checked: st.off.indexOf(id) < 0,
-        act: function () { toggleScene(id); }, move: function (d) { moveScene(id, d); } });
-    });
-    rows.push({ kind: "toggle", key: "sun-sync", label: t("sun_sync"), sub: t("sun_sync_sub"), value: SUN_SYNC ? t("on") : t("off"), act: function () {
-      SUN_SYNC = !SUN_SYNC; ST.sun_sync = SUN_SYNC; saveSettings(); if (SUN_SYNC) applySunSync();
-    } });
-    var secs = Math.round(SCENE_MS / 1000);
-    rows.push({ kind: "cycle", key: "scene-secs", label: t("scene_secs"), value: t("n_secs", { n: secs }), act: function () {
-      var i = SECS_STEPS.indexOf(secs), n = i < 0 ? 20 : SECS_STEPS[(i + 1) % SECS_STEPS.length];
-      ST.scene_seconds = n; SCENE_MS = n * 1000; saveSettings();
-    } });
     rows.push({ kind: "cycle", key: "clock", label: t("clock"), value: CLOCK24 ? t("clock_24") : t("clock_12"), act: function () {
       CLOCK24 = !CLOCK24; ST.clock = CLOCK24 ? "24h" : "12h"; saveSettings(); glassShown = ""; clock();
+      window.COUCH_CLOCK24 = CLOCK24;
+      if (window.BentoTheme && window.BentoTheme.updateStage) window.BentoTheme.updateStage();
     } });
-    rows.push({ kind: "cycle", key: "idle-photo-seconds", label: t("idle_photo"), sub: t("idle_photo_sub"),
-      value: IDLE_PHOTO_SECONDS ? t("n_secs", { n: IDLE_PHOTO_SECONDS }) : t("off"), act: function () {
-        var i = IDLE_PHOTO_STEPS.indexOf(IDLE_PHOTO_SECONDS);
-        IDLE_PHOTO_SECONDS = IDLE_PHOTO_STEPS[(i + 1) % IDLE_PHOTO_STEPS.length];
-        ST.idle_photo_seconds = IDLE_PHOTO_SECONDS; saveSettings(); resetIdlePhoto();
+    rows.push({ kind: "toggle", key: "keep-watching", label: t("keep_show"), value: KW_ON ? t("on") : t("off"), act: function () {
+      KW_ON = !KW_ON; ST.keep_watching = KW_ON; saveSettings();
+      document.documentElement.classList.toggle("kw-off", !KW_ON && !CARDS.length);
+      if (!KW_ON) { data.shows = []; shelfEls = []; s = 0; }
+      renderShelf(); renderNp();
+    } });
+    rows.push({ kind: "cycle", key: "start-focus", label: t("start_focus"), sub: t("start_focus_sub"),
+      value: t("start_focus_" + START_FOCUS), act: function () {
+        var steps = ["people", "keep_watching", "apps"];
+        var i = steps.indexOf(START_FOCUS);
+        START_FOCUS = steps[(i + 1) % steps.length];
+        ST.start_focus = START_FOCUS;
+        saveSettings();
       } });
-    // the TV's own screensaver (Google TV's Ambient mode) and the albums it shows
-    rows.push(head(t("ambient_head")));
-    rows.push({ kind: "action", key: "ambient", label: t("ambient_settings"), sub: t("ambient_settings_sub"),
-      act: function () { openAmbientSettings(); } });
     // Smart Idle & OLED-safe Ambient Mode
     rows.push(head(t("smart_idle_head")));
     rows.push({ kind: "toggle", key: "smart-idle-on", label: t("smart_idle_on"), sub: t("smart_idle_on_sub"),
@@ -3691,85 +4157,16 @@
         SOUND_VOL = vi < 0 ? 0.6 : volSteps[(vi + 1) % volSteps.length];
         if (window.Soundscape) window.Soundscape.setVolume(SOUND_VOL);
         ST.soundscape = { type: window.Soundscape ? window.Soundscape.current() : SOUND_TYPE, volume: SOUND_VOL, fade_with_sleep: SOUND_FADE_SLEEP };
-        saveSettings();
+        saveSettings(true);
         renderSettings();
       }
     });
-    // glass panels: off, on, on with no blur (for slower TVs)
-    rows.push(head(t("glass_head")));
-    rows.push({ kind: "cycle", key: "glass", label: t("glass"), value: GLASS === "lite" ? t("glass_lite") : GLASS === "on" ? t("on") : t("off"), act: function () {
-      GLASS = GLASS === "off" ? "on" : GLASS === "on" ? "lite" : "off"; ST.glass = GLASS; saveSettings(); movingTiles();
-    } });
-    // the focused tile's slow sway: off by itself with glass "lite", and here for a TV that flickers (#52)
-    rows.push({ kind: "toggle", key: "moving-tiles", label: t("moving_tiles"), value: MOVING ? t("on") : t("off"), act: function () {
-      if (LIGHTER) return;   // held still while Lighter home is on
-      MOVING = !MOVING; ST.moving_tiles = MOVING; saveSettings(); movingTiles();
-    } });
-    // a slow box (#58): no blur, no soft shadows, a still photo and smaller pictures, all in one switch
-    // the whole Keep watching row, heading and all (home.keep_watching): off closes the gap and stops fetching it
-    rows.push({ kind: "toggle", key: "keep-watching", label: t("keep_show"), value: KW_ON ? t("on") : t("off"), act: function () {
-      KW_ON = !KW_ON; ST.keep_watching = KW_ON; saveSettings();
-      document.documentElement.classList.toggle("kw-off", !KW_ON && !CARDS.length);
-      if (!KW_ON) { data.shows = []; shelfEls = []; s = 0; }
-      renderShelf(); renderNp();
-    } });
-    rows.push({ kind: "cycle", key: "start-focus", label: t("start_focus"), sub: t("start_focus_sub"),
-      value: t("start_focus_" + START_FOCUS), act: function () {
-        var steps = ["people", "keep_watching", "apps"];
-        var i = steps.indexOf(START_FOCUS);
-        START_FOCUS = steps[(i + 1) % steps.length];
-        ST.start_focus = START_FOCUS;
-        saveSettings();
-      } });
-    rows.push({ kind: "toggle", key: "lighter", label: t("lighter"), value: LIGHTER ? t("on") : t("off"), act: function () {
-      LIGHTER = !LIGHTER; ST.lighter = LIGHTER; saveSettings();
-      document.documentElement.classList.toggle("lighter", LIGHTER); ambientSync(); movingTiles(); renderShelf(); paintFocus();
-    } });
-    rows.push({ kind: "toggle", key: "glass-icons", label: t("glass_icons"), value: GLASS_ICONS ? t("on") : t("off"), act: function () {
-      GLASS_ICONS = !GLASS_ICONS; ST.glass_icons = GLASS_ICONS; saveSettings();
-      document.documentElement.classList.toggle("glass-icons", GLASS_ICONS);   // seen straight away
-      clearIcons();
-    } });
-    // with glass app icons: the focused app shows its own colours, or stays glass (#32)
-    if (GLASS_ICONS) rows.push({ kind: "cycle", key: "glass-focus", label: t("glass_focus"),
-      value: GLASS_FOCUS === "glass" ? t("glass_focus_glass") : t("glass_focus_colour"), act: function () {
-        GLASS_FOCUS = GLASS_FOCUS === "glass" ? "colour" : "glass"; ST.glass_focus = GLASS_FOCUS; saveSettings();
-        document.documentElement.classList.toggle("gi-stay", GLASS_FOCUS === "glass");   // seen straight away
-      } });
-    // how clear, 1 to 5 (#29): left and right on the row, or OK to step; seen straight away
-    var setAmt = function (n) {
-      n = Math.max(1, Math.min(5, n));
-      if (n === GLASS_AMT) return;
-      GLASS_AMT = n; ST.glass_amount = n; glassClasses(); glassShown = ""; saveSettings();
-    };
-    rows.push({ kind: "slider", key: "glass-amount", label: t("glass_amount"), value: t("glass_amt_" + GLASS_AMT), level: GLASS_AMT,
-      adjust: function (dx) { setAmt(GLASS_AMT + dx); }, act: function () { setAmt(GLASS_AMT === 5 ? 1 : GLASS_AMT + 1); } });
-    // the Night clock: frosted (the photo's frosted copy) or liquid glass (#25)
-    rows.push({ kind: "cycle", key: "clock-style", label: t("clock_style"), value: CLOCK_LIQUID ? t("clock_liquid") : t("clock_frosted"), act: function () {
-      CLOCK_LIQUID = !CLOCK_LIQUID; ST.clock_style = CLOCK_LIQUID ? "liquid" : "frosted"; glassClasses(); saveSettings();
-    } });
-    rows.push(info("glass-note", t("glass_note", { keep: t("keep_watching") }) + " " + t("glass_icons_note") + " " + t("glass_amount_note") + " " + t("moving_tiles_note") + " " + t("lighter_note")));
     // the sound on every arrow and OK (#32): the TV's own, a softer one, or none
     rows.push(head(t("sound_head")));
     rows.push({ kind: "cycle", key: "nav-sound", label: t("nav_sound"), value: t("nav_sound_" + SOUND_STYLE), act: function () {
       SOUND_STYLE = SOUND_STYLE === "system" ? "soft" : SOUND_STYLE === "soft" ? "off" : "system";
       ST.nav_sound = SOUND_STYLE; saveSettings(); blip(0, 0);
     } });
-    // the video background: its switch only once there is a link
-    rows.push(head(t("video_head")));
-    if (VIDEO_URL) {
-      var vidOn = typeof ST.video === "boolean" ? ST.video : true;
-      rows.push({ kind: "toggle", key: "video", label: t("video"), value: vidOn ? t("on") : t("off"), act: function () {
-        ST.video = !vidOn; saveSettings();
-      } });
-    }
-    rows.push({ kind: "input", key: "video-url", label: t("video_url"), sub: VIDEO_URL || t("video_none"), act: function () {
-      startTyping({ label: t("video_url_type"), value: VIDEO_URL, url: true, submit: setVideoUrl });
-    } });
-    if (VIDEO_URL) rows.push({ kind: "action", key: "video-rm", label: t("video_remove"), danger: true, act: function () {
-      ST.video_url = ""; VIDEO_URL = ""; ST.video = false; saveSettings();
-    } });
-    rows.push(info("video-note", t("video_note")));
     // Now playing (#31): the card with the song and its buttons; it needs the computer or the on-TV app
     rows.push(head(t("np_head")));
     rows.push({ kind: "toggle", key: "now-playing", label: t("np_show"), value: NP_ON ? t("on") : t("off"), act: function () {
@@ -3779,19 +4176,6 @@
       AMBIENT_MUSIC = !AMBIENT_MUSIC; ST.ambient_music = AMBIENT_MUSIC; saveSettings(); renderAmbientMusic();
     } });
     rows.push(info("np-note", t(OFFLINE ? "np_note_offline" : "np_note")));
-    rows.push(head(t("photos_head")));
-    rows.push(info("photos-count", photoCountText()));
-    if (canPick()) rows.push({ kind: "action", key: "photo-pick", label: t("photos_pick"), sub: t("photos_pick_sub"), act: pickPhotos });
-    else rows.push(info("photo-nopick", t("photos_no_pick"), "", t("photos_no_pick_sub")));
-    rows.push({ kind: "input", key: "photo-url", label: t("photos_url"), act: function () {
-      startTyping({ label: t("photos_url_type"), value: "", url: true, submit: addPhotoUrl });
-    } });
-    (Array.isArray(ST.photos) ? ST.photos : []).forEach(function (p, i) {
-      rows.push({ kind: "action", key: "photo-rm:" + p.id, label: t("photo_remove", { n: i + 1 }), thumb: photoSrc(p), danger: true,
-        act: function () { removePhoto(p.id); } });
-    });
-    rows.push(info("photos-note", t("photos_note")));
-    rows.push(info("photos-storage", t("photos_storage", { n: MAX_PHOTOS })));
     return rows;
   }
   function setScenes(st) { ST.scene_order = st.order; ST.scenes_off = st.off; saveSettings(); }
@@ -3888,65 +4272,108 @@
     saveSettings();
   }
 
-  // ---- apps: the same order as holding OK on the dock, plus hiding ----
+  // ---- apps: order on home dock, plus removing/unhiding ----
   function appsRows() {
     var arr = arrangeItems(), rows = [];
-    var hidden = data.apps.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
+    var allAppsAndScreens = data.apps.concat((data.screens || []).map(function (sc) {
+      return { package: "screen:" + sc.id, name: sc.name };
+    }));
+    var hidden = allAppsAndScreens.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
     if (!arr.items.length && !hidden.length) return [info("apps-none", t("apps_none"))];
-    var row = function (it, where) {
-      return { kind: "item", key: "app:" + it.package, label: it.name, value: t(where), icon: it.package,
-        act: function () { cycleApp(it.package); },
-        move: where === "app_hidden" ? null : function (d) { moveAppRow(it.package, d); } };
-    };
-    rows.push(head(t("apps_home", { n: arr.line, max: DOCK_APPS })));
-    arr.items.slice(0, arr.line).forEach(function (it) { rows.push(row(it, "app_on_home")); });
-    rows.push(head(t("apps_more")));
-    arr.items.slice(arr.line).forEach(function (it) { rows.push(row(it, "app_in_more")); });
-    if (hidden.length) {
-      rows.push(head(t("apps_hidden")));
-      hidden.forEach(function (a) { rows.push(row(a, "app_hidden")); });
-    }
+
+    rows.push(head(t("app_on_home")));
+    arr.items.forEach(function (it) {
+      rows.push({
+        kind: "item",
+        key: "app:" + it.package,
+        label: it.name,
+        value: "",
+        icon: it.package,
+        act: function () { hideApp(it.package); },
+        move: function (d) { moveAppRow(it.package, d); }
+      });
+    });
+
+    rows.push({
+      kind: "nav",
+      key: "remove-hidden-apps",
+      label: t("remove_hidden_apps"),
+      sub: hidden.length ? (hidden.length + " " + t("apps_hidden")) : t("hidden_none"),
+      act: function () { openHiddenApps(); }
+    });
+
     rows.push(info("apps-note", t("apps_note")));
-    if (!NIGHT) rows.push(info("apps-classic", t("apps_classic")));
     return rows;
   }
   function setHidden(list) { HIDDEN_TV = list; ST.hidden_apps = list.slice(); saveSettings(); }
-  // OK on an app: home, then More apps, then hidden, then back on home (a screen skips hidden).
-  function cycleApp(pkg) {
-    var h = HIDDEN_TV.indexOf(pkg);
-    if (h >= 0) {
-      setHidden(HIDDEN_TV.filter(function (p) { return p !== pkg; }));
-      materialise();
-      appToHome(pkg);
-    } else {
-      var o = materialise() && data.order, i = o.packages.indexOf(pkg);
-      if (i < 0) return;
-      if (i < o.line) { o.packages.splice(i, 1); o.line -= 1; o.packages.splice(o.line, 0, pkg); persistOrder(); }
-      else if (pkg.indexOf("screen:") === 0) appToHome(pkg);
-      else { o.packages.splice(i, 1); setHidden(HIDDEN_TV.concat([pkg])); persistOrder(); }
+  function hideApp(pkg) {
+    materialise();
+    var o = data.order;
+    if (o) {
+      var i = o.packages.indexOf(pkg);
+      if (i >= 0) o.packages.splice(i, 1);
+      o.line = o.packages.length;
     }
-    SET.dirty = true;
-    renderGrid();
-  }
-  // To the end of the dock; a full dock sends its last app behind More apps (as holding OK does).
-  function appToHome(pkg) {
-    var o = data.order, i = o.packages.indexOf(pkg);
-    if (i >= 0) o.packages.splice(i, 1);
-    if (o.line < DOCK_APPS) { o.packages.splice(o.line, 0, pkg); o.line += 1; }
-    else {
-      o.packages.splice(o.line - 1, 0, pkg);
-      SET.msg = t("moved_more", { name: nameOf(o.packages[o.line]) });
+    if (HIDDEN_TV.indexOf(pkg) < 0) {
+      setHidden(HIDDEN_TV.concat([pkg]));
     }
     persistOrder();
+    SET.dirty = true;
+    renderGrid();
+    renderSettings();
   }
-  // Up and down while an app is picked up; across the line moves it between home and More apps.
+  function unhideApp(pkg) {
+    setHidden(HIDDEN_TV.filter(function (p) { return p !== pkg; }));
+    materialise();
+    appToHome(pkg);
+    SET.dirty = true;
+    renderGrid();
+    renderSettings();
+  }
+  function openHiddenApps() {
+    SET.sub = {
+      back: "remove-hidden-apps",
+      crumb: t("sec_apps"),
+      title: function () { return t("remove_hidden_apps"); },
+      rows: function () {
+        var allAppsAndScreens = data.apps.concat((data.screens || []).map(function (sc) {
+          return { package: "screen:" + sc.id, name: sc.name };
+        }));
+        var hidden = allAppsAndScreens.filter(function (a) { return HIDDEN_TV.indexOf(a.package) >= 0; });
+        if (!hidden.length) return [info("hidden-none", t("hidden_none"))];
+        return hidden.map(function (a) {
+          return {
+            kind: "item",
+            key: "hidden:" + a.package,
+            label: a.name,
+            value: t("app_unhide"),
+            icon: a.package,
+            act: function () { unhideApp(a.package); }
+          };
+        });
+      }
+    };
+    SET.keyFocus = null;
+    renderSettings();
+  }
+  function appToHome(pkg) {
+    var o = data.order;
+    if (!o) { materialise(); o = data.order; }
+    var i = o.packages.indexOf(pkg);
+    if (i >= 0) o.packages.splice(i, 1);
+    o.packages.push(pkg);
+    o.line = o.packages.length;
+    persistOrder();
+  }
   function moveAppRow(pkg, d) {
+    materialise();
     var o = data.order, i = o.packages.indexOf(pkg), j = i + d;
-    if (i < 0) return;
-    var swap = function (a, b) { var x = o.packages[a]; o.packages[a] = o.packages[b]; o.packages[b] = x; };
-    if (d > 0 && i === o.line - 1) o.line -= 1;
-    else if (d < 0 && i === o.line) { if (o.line < DOCK_APPS) o.line += 1; else swap(i, i - 1); }
-    else if (j >= 0 && j < o.packages.length) swap(i, j);
+    if (i < 0 || j < 0 || j >= o.packages.length) return;
+    var tmp = o.packages[i];
+    o.packages[i] = o.packages[j];
+    o.packages[j] = tmp;
+    o.line = o.packages.length;
+    persistOrder();
     renderGrid();
   }
 
@@ -4545,6 +4972,7 @@
   function isSettings(e) { return e.key === "Settings" || e.key === "TvSettings" || (e.keyCode === 176 && !/^Media/.test(e.key || "")); }
   function settingsKey() {
     if (kidsOn()) { window.KidsMode.askPin(); return; }
+    if (bentoAmbientActive && bentoAmbientAllowed()) { resetBentoAmbient(); resetIdlePhoto(); return; }
     if (idlePhotoInput(null)) return;
     if (zone === "gear" || zone === "settings" || zone === "smart" || zone === "appmenu" || zone === "shelfmenu" || zone === "updask" || zone === "inputs") { goHome(); return; }
     openGear();
@@ -4574,7 +5002,7 @@
     }
     if (zone === "menu") { i = inList(kids("sleep-menu"), el); return i >= 0 ? { zone: "menu", i: i } : null; }
     if (zone === "gear" || zone === "updask") { i = inList(kids("gear-pop", ".grow"), el); return i >= 0 ? { zone: zone, i: i } : null; }
-    if (zone === "appmenu") { i = inList(kids("app-pop", ".grow"), el); return i >= 0 ? { zone: "appmenu", i: i } : null; }
+    if (zone === "appmenu" || zone === "shelfmenu") { i = inList(kids("app-pop", ".grow"), el); return i >= 0 ? { zone: zone, i: i } : null; }
     if (zone === "settings") {
       if (SET.typing || SET.lift) return null;
       if ((i = inList(kids("set-secs"), el)) >= 0) return { zone: "settings", sec: i };
@@ -4583,7 +5011,13 @@
     }
     if (zone === "inputs") { i = inList(Array.prototype.slice.call($("inputs-pop").children), el); return i >= 0 ? { zone: "inputs", i: i } : null; }
     if (zone === "pmenu") { i = inList(Array.prototype.slice.call($("people-pop").querySelectorAll(".prow")), el); return i >= 0 ? { zone: "pmenu", i: i } : null; }
-    if (["grid", "shelf", "quick", "people", "np"].indexOf(zone) < 0 || lift) return null;
+    if (BENTO) {
+      var actEls = window.BentoTheme ? window.BentoTheme.getActions() : [];
+      if ((i = inList(actEls, el)) >= 0) return { zone: "bactions", i: i };
+      var inEls = window.BentoTheme ? window.BentoTheme.getInputs() : [];
+      if ((i = inList(inEls, el)) >= 0) return { zone: "binputs", i: i };
+    }
+    if (["grid", "shelf", "quick", "people", "np", "bactions", "binputs"].indexOf(zone) < 0 || lift) return null;
     if ((i = inList(gridEls, el)) >= 0) return { zone: "grid", i: i };
     if ((i = inList(shelfEls, el)) >= 0) return { zone: "shelf", i: i };
     if ((i = inList(quickEls, el)) >= 0) return { zone: "quick", i: i };
@@ -4621,6 +5055,7 @@
     if (p.zone === "gear") { if (gi === p.i) return false; gi = p.i; renderGear(); return true; }
     if (p.zone === "updask") { if (ai === p.i) return false; ai = p.i; renderAsk(); return true; }
     if (p.zone === "appmenu") { if (amI === p.i) return false; amI = p.i; renderAppMenu(); return true; }
+    if (p.zone === "shelfmenu") { if (smI === p.i) return false; smI = p.i; renderShelfMenu(); return true; }
     if (p.zone === "settings") {
       if (p.sec !== undefined) {   // a section changes the page only on a click, so passing over the list is harmless
         if (!clicked) return false;
@@ -4635,6 +5070,20 @@
       renderSettings();
       // the row is already under the pointer: the list stays where it is
       box.style.scrollBehavior = "auto"; box.scrollTop = keep; box.style.scrollBehavior = "";
+      return true;
+    }
+    if (p.zone === "bactions") {
+      if (zone === "bactions" && window.BentoTheme && window.BentoTheme.getActionIdx() === p.i) return false;
+      zone = "bactions";
+      if (window.BentoTheme) window.BentoTheme.focusAction(p.i);
+      paintFocus();
+      return true;
+    }
+    if (p.zone === "binputs") {
+      if (zone === "binputs" && window.BentoTheme && window.BentoTheme.getInputIdx() === p.i) return false;
+      zone = "binputs";
+      if (window.BentoTheme) window.BentoTheme.focusInput(p.i);
+      paintFocus();
       return true;
     }
     if (p.zone === "inputs") { if (inI === p.i) return false; inI = p.i; renderInputMenu(); return true; }
@@ -4656,9 +5105,22 @@
       var p = pointAt(e.target);
       if (p) { touched = true; pointTo(p); }
     });
-    // the wheel (or two fingers on the phone's touchpad) scrolls Home settings' list
+    // the wheel (or two fingers on the phone's touchpad) scrolls Home settings' list or Bento dock
     document.addEventListener("wheel", function (e) {
-      if (zone !== "settings" || SET.typing) return;
+      if (zone !== "settings" || SET.typing) {
+        if (BENTO) {
+          var appsSec = $("apps-section");
+          if (appsSec && appsSec.contains(e.target)) {
+            var dx = e.deltaX || e.deltaY;
+            if (Math.abs(dx) > 6) {
+              e.preventDefault();
+              move(dx > 0 ? 1 : -1, 0);
+            }
+            return;
+          }
+        }
+        return;
+      }
       var box = $("set-rows");
       var d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? box.clientHeight : 1);
       if (!d) return;
@@ -4691,11 +5153,25 @@
       activate();
       resetIdlePhoto();
     });
+    document.addEventListener("contextmenu", function (e) {
+      if (screenOffActive || idleAmbientActive || kidsOn()) return;
+      var p = pointAt(e.target);
+      if (p && (p.zone === "shelf" || p.zone === "grid")) {
+        e.preventDefault();
+        touched = true;
+        pointTo(p, true);
+        hold();
+        resetIdlePhoto();
+      }
+    });
   }
 
   document.addEventListener("keydown", function (e) {
     lastKeyAt = Date.now();
     resetSmartIdle();
+    if (zone !== "settings" && window.BentoTheme && window.BentoTheme.emitRipple) {
+      window.BentoTheme.emitRipple();
+    }
     if (screenOffActive) {
       e.preventDefault();
       e.stopPropagation();
@@ -4709,6 +5185,7 @@
       return;
     }
     if (kidsOn()) { okReset(); if (window.KidsMode.key(e)) e.preventDefault(); return; }
+    if (bentoAmbientKey(e)) return;
     if (idlePhotoInput(e)) return;
     if (typingKey(e)) return;   // typing a place or a name: the keys belong to the text box
     if (isOk(e)) {
@@ -4730,7 +5207,7 @@
     resetIdlePhoto();
   });
   document.addEventListener("keyup", function (e) {
-    if (screenOffActive || idleAmbientActive) {
+    if (screenOffActive || idleAmbientActive || (bentoAmbientActive && isOk(e))) {
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -4753,6 +5230,7 @@
     try { list = JSON.parse(TV.apps()); } catch (e) { return null; }
     return list.map(function (a) {
       return { kind: "app", name: RENAME[a.package] ? t(RENAME[a.package]) : a.label, package: a.package,
+        hasBanner: !!a.hasBanner,
         banner: TV.bannerUrl ? TV.bannerUrl(a.package) : "http://tvos.invalid/banner/" + a.package };   // the launcher makes one when the app has none
     });
   }
@@ -4827,12 +5305,16 @@
         var wn = [];
         try { wn = JSON.parse(TV.watchNext()) || []; } catch (e) {}
         var skipPkgs = (window.COUCH_CONFIG && window.COUCH_CONFIG.home && window.COUCH_CONFIG.home.skip_watch_next) || [];
+        if (Array.isArray(ST.skip_watch_next)) skipPkgs = skipPkgs.concat(ST.skip_watch_next);
+        var dismissedSvc = kept("tvhome.dismissed_services") || [];
         var dismissed = kept("tvhome.dismissed_shows") || [];
         wn = wn.filter(function (it) {
           var pkg = (it.app && it.app.package) || it.package || "";
+          var svc = (it.service || (it.app && it.app.id) || "").toLowerCase();
           var id = String(it.id || "");
           var sig = pkg + "|" + (it.title || "");
-          return skipPkgs.indexOf(pkg) === -1 && dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
+          if (skipPkgs.indexOf(pkg) >= 0 || (pkg && dismissedSvc.indexOf(pkg) >= 0) || (svc && dismissedSvc.indexOf(svc) >= 0)) return false;
+          return dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
         });
         PEOPLE.forEach(function (p) { data.showsBy[p.id] = wn; });
       }
@@ -4853,11 +5335,16 @@
         if (!KW_ON) return null;   // Keep watching is off: no calls for it
         return Promise.all(PEOPLE.map(function (p) {
           return api("GET", "/api/continue?who=" + p.id, null, 9000).then(function (j) {
+            var dismissedSvc = kept("tvhome.dismissed_services") || [];
+            var skipPkgs = (window.COUCH_CONFIG && window.COUCH_CONFIG.home && window.COUCH_CONFIG.home.skip_watch_next) || [];
+            if (Array.isArray(ST.skip_watch_next)) skipPkgs = skipPkgs.concat(ST.skip_watch_next);
             var dismissed = kept("tvhome.dismissed_shows") || [];
             var items = (j.items || []).filter(function (it) {
               var pkg = (it.app && it.app.package) || it.package || "";
+              var svc = (it.service || (it.app && it.app.id) || "").toLowerCase();
               var id = String(it.id || "");
               var sig = pkg + "|" + (it.title || "");
+              if (skipPkgs.indexOf(pkg) >= 0 || (pkg && dismissedSvc.indexOf(pkg) >= 0) || (svc && dismissedSvc.indexOf(svc) >= 0)) return false;
               return dismissed.indexOf(id) === -1 && dismissed.indexOf(sig) === -1;
             });
             data.showsBy[p.id] = items.slice(0, KEEP_MAX);
@@ -4905,17 +5392,26 @@
 
   // the native side calls these
   // Home on the remote also re-reads the lists, so an order arranged on the phone shows straight away
-  window.tv = { back: function () { if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
-    home: function () { forgetFocus(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
+  window.tv = { back: function () { if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (bentoAmbientActive) { resetBentoAmbient(); resetIdlePhoto(); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; goHome(); resetIdlePhoto(); resetSmartIdle(); },
+    home: function () { forgetFocus(); if (idleAmbientActive) { setIdleAmbient(false); resetSmartIdle(); return; } if (bentoAmbientActive) { resetBentoAmbient(); resetIdlePhoto(); resetSmartIdle(); return; } if (idlePhotoInput(null)) return; if (zone === "settings") closeSettings(); else goHome(); refresh(); resetIdlePhoto(); resetSmartIdle(); },
     screenOff: function () { toggleScreenOff(true); },
     wakeScreen: function () { toggleScreenOff(false); },
     isScreenOff: function () { return screenOffActive; },
     noDream: function () { note(t("no_dream")); },
     // the remote's Settings/gear key, caught by the launcher natively (MainActivity.dispatchKeyEvent)
     settingsKey: function () { blip(0, 0); settingsKey(); },
-    resume: function () { toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset(); refresh(); if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); sceneVideos(true); refreshMusic(); refreshCards(true); if (window.AmbientWeather) window.AmbientWeather.resume(); resetIdlePhoto(); },
+    resume: function () {
+      toggleScreenOff(false); setIdleAmbient(false); resetSmartIdle(); okReset();
+      restoreFocus(true);
+      refresh();
+      if (!OFFLINE) refreshQuick(); refreshWeather(); startVideo(); sceneVideos(true); refreshMusic(); refreshCards(true); resetIdlePhoto(); resetBentoAmbient();
+      if (window.BentoTheme && window.BentoTheme.resume) window.BentoTheme.resume();
+    },
     // an app is in front: the video background stops until the home is back
-    pause: function () { saveFocusNow(); pauseVideo(); },
+    pause: function () { saveFocusNow();
+      pauseVideo();
+      if (window.BentoTheme && window.BentoTheme.pause) window.BentoTheme.pause();
+    },
     // the launcher's file picker has copied the chosen photos into its own storage (Home settings)
     photosAdded: function (names) { photosAdded(names); },
     // the launcher's updater has news (Updater.kt)
@@ -4948,38 +5444,24 @@
       });
     }
     document.addEventListener("pointerdown", resetSmartIdle, { passive: true });
-    document.addEventListener("wheel", resetSmartIdle, { passive: true });
+    document.addEventListener("wheel", function () { resetSmartIdle(); if (!bentoAmbientActive) resetBentoAmbient(); }, { passive: true });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        if (window.BentoTheme && window.BentoTheme.pause) window.BentoTheme.pause();
+      } else {
+        if (window.BentoTheme && window.BentoTheme.resume) window.BentoTheme.resume();
+      }
+    });
     initSettings();
     // Home settings gets an Updates section, before About, where the launcher can update itself
     if (updRead() && UPD.supported) SECS.splice(SECS.length - 1, 0, ["updates", "download"]);
     mark("app-start");
     clock();
     setInterval(clock, 15000);
-    if (NIGHT || BENTO) {
-      if (window.AmbientWeather) {
-        window.AmbientWeather.init($("weather-canvas"), $("ambient-lighting"));
-        ambientSync();
-      }
-      buildScenes();
-      // ?scene=fog starts on that scene, for previews (?scene=own: the first of the household's
-      // photos; ?scene=<id>: one of your own scenes)
-      var first = (Q.match(/[?&]scene=([a-z0-9]+)/) || [])[1];
-      if (!first && SUN_SYNC) first = sunTargetScene();
-      showScene(Math.max(0, SCENES.map(function (s) { return s.own ? "own" : s.id; }).indexOf(first)));
-      if (SCENES.length > 1) setInterval(nextScene, SCENE_MS);
-      // the soft tap's audio context, made while the home is idle: made on the first key press it
-      // cost that press 112 ms on an LG NANO83 (webOS 26), so the first press after every return
-      // from an app lagged
-      setTimeout(warmSound, 2000);
-      // the clock font must be in before the glass is measured
-      if (document.fonts) document.fonts.load("300 10px Antonio").then(function () { glassShown = ""; clock(); });
-      refreshWeather();
-      setInterval(refreshWeather, WX_EVERY * 60000);
-    }
-    photo = photoForHour(new Date().getHours());
-    showPhoto();
+    setTimeout(warmSound, 2000);
+    refreshWeather();
+    setInterval(refreshWeather, WX_EVERY * 60000);
     startVideo();
-    photoTimer = setInterval(nextPhoto, PHOTO_MS);
     // custom cards (home.custom_cards): every 10 minutes, and never before the home is drawn
     if (HOME.custom_cards && window.CustomCards) {
       setTimeout(refreshCards, 1500);
@@ -5023,6 +5505,7 @@
     }).catch(function () {});
     hello.then(refresh).then(function () { mark("home-painted-live"); updTell(); updAsk(); homeAsk(); });
     resetIdlePhoto();
+    resetBentoAmbient();
   }
 
   if (MOCK || PREVIEW) {

@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="en-AU">
+<html lang="en-AU" class="theme-bento">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>Home</title>
+<title>Televishome</title>
 <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?t=1731784000">
-<link rel="stylesheet" href="bento.css?t=1731784000">
+<link rel="preload" href="fonts/unbounded-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css?t=1731790000">
+<link rel="stylesheet" href="bento.css?t=1731862000">
 </head>
 <body>
 <div class="bg" id="bg" aria-hidden="true"></div>
@@ -18,31 +19,30 @@
      once it plays. Over the photo, under the scenes' clocks (their photos step aside for it). -->
 <video class="bgvid" id="bgvid" muted loop playsinline preload="none" aria-hidden="true"></video>
 <div class="scenes" id="scenes" aria-hidden="true"></div>
-<!-- Ambient Weather & Solar Celestial Lighting Overlays -->
-<div class="ambient-lighting" id="ambient-lighting" aria-hidden="true"></div>
-<canvas class="weather-canvas" id="weather-canvas" aria-hidden="true"></canvas>
 <div class="scrim" aria-hidden="true"></div>
 
 <!-- Bento Celestial Sky & Ambient Stage (Top Bento Box) -->
-<div class="bento-top-box" id="bento-top-box" aria-hidden="true">
-  <div class="bento-sky" id="bento-sky">
-    <div class="bento-gradient" id="bento-gradient"></div>
-    <div class="bento-orb-wrap" id="bento-orb-wrap"><div class="bento-orb" id="bento-orb"></div></div>
+<div class="bento-top-box" id="bento-top-box">
+  <div class="bento-sky" id="bento-sky" aria-hidden="true">
+    <canvas class="bento-diffusion-canvas" id="bento-diffusion-canvas"></canvas>
     <div class="bento-grain"></div>
   </div>
   <div class="bento-stage" id="bento-stage">
-    <div class="bento-stage-left">
+    <div class="bento-stage-left" id="bento-clock-section">
       <div class="bento-date" id="bento-date"></div>
       <div class="bento-time" id="bento-time"></div>
+      <div class="bento-weather" id="bento-weather"></div>
     </div>
-    <div class="bento-stage-right">
-      <div class="bento-temp" id="bento-temp"></div>
-      <div class="bento-cond" id="bento-cond"></div>
-      <div class="bento-place" id="bento-place"></div>
+    <div class="bento-top-controls" id="bento-top-controls">
+      <div class="bento-inputs-track" id="bento-inputs-track" role="toolbar" aria-label="Input Controls"></div>
+      <div class="bento-top-actions" id="bento-top-actions" role="toolbar" aria-label="Quick Actions"></div>
+    </div>
+    <div class="bento-ambient-hint" id="bento-ambient-hint" aria-hidden="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+      <span id="bento-ambient-hint-text">Press Up to continue</span>
     </div>
   </div>
 </div>
-
 <header class="top">
   <div class="top-left">
     <div class="people-wrap">
@@ -111,18 +111,15 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <main class="home">
-  <section class="shelf" id="shelf-section" aria-labelledby="shelf-title">
+  <section class="shelf empty" id="shelf-section" aria-labelledby="shelf-title">
     <header class="shelf-head">
-      <h2 id="shelf-title">Keep watching</h2>
+      <h2 id="shelf-title">Continue watching</h2>
       <p class="status" id="status"></p>
     </header>
     <!-- Night look: Now playing (#31) moves into this slot, the first card of the row -->
     <div class="shelf-row"><div class="np-slot" id="np-slot"></div><div class="shelf-clip"><div class="shelf-track" id="shelf"></div></div></div>
   </section>
 
-  <section class="bento-inputs-row" id="bento-inputs-section" aria-label="Input Controls">
-    <div class="bento-inputs-row" id="bento-inputs-track"></div>
-  </section>
 
   <section class="apps" id="apps-section" aria-label="Apps">
     <p class="hint" id="hint" aria-live="polite"></p>
@@ -178,17 +175,17 @@
   <div class="screen-off-hint" id="screen-off-hint"></div>
 </div>
 
-<script src="i18n.js?t=1731784000"></script>
+<script src="i18n.js?t=1731790000"></script>
 <script src="config.js"></script>
 <script src="smarthome.js"></script>
 <script src="soundscape.js"></script>
 <script src="clearicon.js"></script>
-<script src="ambient-weather.js"></script>
-<script src="vega.js"></script>
 <script src="kids.js"></script>
 <script src="spotify-player.js"></script>
 <script src="cards.js"></script>
-<script src="bento.js?t=1731784000"></script>
-<script src="app.js?t=1731784000"></script>
+<script src="bento-diffusion.js?t=1731852000"></script>
+<script src="bento-koi.js?t=1731889000"></script>
+<script src="bento.js?t=1731881000"></script>
+<script src="app.js?t=1731881000"></script>
 </body>
 </html>

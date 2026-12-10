@@ -73,10 +73,11 @@ class TestProductionFeatures(unittest.TestCase):
         self.assertIs(config._home({"bedtime_dim": True})["bedtime_dim"], True)
 
     def test_oled_look_option(self):
-        self.assertEqual(config._home({"look": "oled"})["look"], "oled")
-        self.assertEqual(config._home({"look": "night"})["look"], "night")
-        self.assertEqual(config._home({"look": "classic"})["look"], "classic")
-        self.assertEqual(config._home({"look": "invalid"})["look"], "night")
+        self.assertEqual(config._home({"look": "bento"})["look"], "bento")
+        self.assertEqual(config._home({"look": "oled"})["look"], "bento")
+        self.assertEqual(config._home({"look": "night"})["look"], "bento")
+        self.assertEqual(config._home({"look": "classic"})["look"], "bento")
+        self.assertEqual(config._home({"look": "invalid"})["look"], "bento")
 
     def test_soundscape_validation(self):
         # String shorthand
@@ -126,33 +127,20 @@ class TestProductionFeatures(unittest.TestCase):
     def test_home_settings_keep_oled_and_soundscape(self):
         # what the TV saves from Home settings must survive the bridge's check
         import server
-        self.assertEqual(server.clean_settings({"look": "oled"})["look"], "oled")
+        self.assertEqual(server.clean_settings({"look": "bento"})["look"], "bento")
         self.assertNotIn("look", server.clean_settings({"look": "black"}))
+        self.assertNotIn("look", server.clean_settings({"look": "oled"}))
         got = server.clean_settings({"soundscape": {"type": "rain", "volume": 7, "fade_with_sleep": False}, "quick": ["soundscape", "x"]})
         self.assertEqual(got["soundscape"], {"type": "rain", "volume": 1.0, "fade_with_sleep": False})
         self.assertEqual(got["quick"], ["soundscape"])
         self.assertNotIn("soundscape", server.clean_settings({"soundscape": {"type": "thunder"}}))
         self.assertIs(server.clean_settings({"ambient_music": True})["ambient_music"], True)
         self.assertIs(server.clean_settings({"ambient_music": False})["ambient_music"], False)
-        self.assertIs(server.clean_settings({"ambient_weather": True})["ambient_weather"], True)
-        self.assertIs(server.clean_settings({"ambient_weather": False})["ambient_weather"], False)
-        self.assertNotIn("ambient_weather", server.clean_settings({"ambient_weather": "yes"}))
-        self.assertIs(server.clean_settings({"ambient_sun_grade": True})["ambient_sun_grade"], True)
-        self.assertIs(server.clean_settings({"ambient_sun_grade": False})["ambient_sun_grade"], False)
-        self.assertNotIn("ambient_sun_grade", server.clean_settings({"ambient_sun_grade": 123}))
-
-    def test_ambient_weather_config_validation(self):
-        self.assertIs(config._home({"ambient_weather": True})["ambient_weather"], True)
-        self.assertIs(config._home({"ambient_weather": False})["ambient_weather"], False)
-        self.assertNotIn("ambient_weather", config._home({"ambient_weather": "yes"}))
-        self.assertIs(config._home({"ambient_sun_grade": True})["ambient_sun_grade"], True)
-        self.assertIs(config._home({"ambient_sun_grade": False})["ambient_sun_grade"], False)
-        self.assertNotIn("ambient_sun_grade", config._home({"ambient_sun_grade": 1}))
 
     def test_no_soundscape_or_oled_by_default(self):
         h = config._home({})
         self.assertNotIn("soundscape", h)
-        self.assertEqual(h["look"], "night")
+        self.assertEqual(h["look"], "bento")
         self.assertNotIn("soundscape", config.quick_for({}))
 
     def test_headphones_quick_button(self):

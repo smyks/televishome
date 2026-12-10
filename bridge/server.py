@@ -2412,12 +2412,12 @@ def clean_settings(s):
         out["wx_unit"] = s["wx_unit"]
     if s.get("wx_every") in (15, 30, 60):
         out["wx_every"] = s["wx_every"]
-    if s.get("look") in ("night", "oled", "classic"):
-        out["look"] = s["look"]
+    if s.get("look") == "bento":
+        out["look"] = "bento"
     idle_photo_seconds = s.get("idle_photo_seconds")
     if type(idle_photo_seconds) is int and idle_photo_seconds in (0, 5, 10, 15, 30, 60):
         out["idle_photo_seconds"] = idle_photo_seconds
-    if isinstance(s.get("keep_photo"), bool):   # Classic keeps one photo (#127)
+    if isinstance(s.get("keep_photo"), bool):
         out["keep_photo"] = s["keep_photo"]
     if isinstance(s.get("keep_photo_pick"), str) and 0 < len(s["keep_photo_pick"]) <= 300:
         out["keep_photo_pick"] = s["keep_photo_pick"]
@@ -2442,10 +2442,6 @@ def clean_settings(s):
         out["ambient_music"] = s["ambient_music"]
     if isinstance(s.get("sun_sync"), bool):
         out["sun_sync"] = s["sun_sync"]
-    if isinstance(s.get("ambient_weather"), bool):
-        out["ambient_weather"] = s["ambient_weather"]
-    if isinstance(s.get("ambient_sun_grade"), bool):
-        out["ambient_sun_grade"] = s["ambient_sun_grade"]
     if s.get("nav_sound") in ("system", "soft", "off"):
         out["nav_sound"] = s["nav_sound"]
     if s.get("start_focus") in ("people", "apps", "keep_watching"):

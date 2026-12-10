@@ -196,7 +196,7 @@ def person_name(pid):
 
 
 # ---------- the home's look ----------
-SCENE_IDS = ["night", "golden", "water", "fog", "dawn"]
+SCENE_IDS = []
 DOCK_LIMIT = 10   # apps in the dock before Settings and More apps; 10 fills a 1080p screen
 
 
@@ -293,8 +293,8 @@ def _home(h):
     out = {
         # Android package names never shown on the home or in More apps (a maker's own clutter).
         "hide_packages": [p for p in dict.fromkeys(hide) if isinstance(p, str) and re.fullmatch(r"[A-Za-z0-9_.]{1,200}", p)],
-        "look": h.get("look") if h.get("look") in ("night", "classic", "oled") else "night",
-        "scenes": scenes or list(SCENE_IDS),
+        "look": "bento",
+        "scenes": [],
         "scene_seconds": _int(h.get("scene_seconds"), 20, 5, 3600),
         "dock_size": _int(h.get("dock_size"), DOCK_LIMIT, 1, DOCK_LIMIT),
         # your own scenes, in backgrounds/mine/ (docs/MAKE-A-SCENE.md)
@@ -350,10 +350,6 @@ def _home(h):
         out["ambient_music"] = h["ambient_music"]
     if isinstance(h.get("sun_sync"), bool):
         out["sun_sync"] = h["sun_sync"]
-    if isinstance(h.get("ambient_weather"), bool):
-        out["ambient_weather"] = h["ambient_weather"]
-    if isinstance(h.get("ambient_sun_grade"), bool):
-        out["ambient_sun_grade"] = h["ambient_sun_grade"]
     if h.get("nav_sound") in ("system", "soft", "off"):
         out["nav_sound"] = h["nav_sound"]
     # where the remote starts on Home: people (default, as before), keep_watching or apps (#211)
